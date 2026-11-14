@@ -10,12 +10,12 @@ const E = (name, que, ts, bars, extra = {}) => ({ name, que, ts, bars, ...extra 
 
 module.exports = {
   // ── NIVEL 1 · Primeras figuras (4 compases, 60 → 100 bpm) ─────────────────────────────────────────────────
-  n1_01: E('La negra', 'La negra dura un pulso: una palmada en cada clic', [4, 4],
-    'q q q q | q q q q | q q q q | q q q q', { how: 'Una <b>palmada</b> en cada <b>negra</b> (1 pulso) · cuenta en voz alta' }),
+  n1_01: E('La negra', 'La negra dura un pulso: una nota en cada clic', [4, 4],
+    'q q q q | q q q q | q q q q | q q q q', { how: 'Una <b>nota</b> en cada <b>negra</b> (1 pulso) · cuenta en voz alta' }),
   n1_02: E('La blanca', 'La blanca dura dos pulsos: suena en el 1 y en el 3', [4, 4],
-    'h h | q q h | h q q | h h', { how: '<b>Blanca</b> = 2 pulsos: da la palmada y sigue contando' }),
+    'h h | q q h | h q q | h h', { how: '<b>Blanca</b> = 2 pulsos: toca la nota y sigue contando' }),
   n1_03: E('La redonda', 'La redonda ocupa el compás entero: cuatro pulsos', [4, 4],
-    'w | h h | q q q q | w', { how: '<b>Redonda</b> = 4 pulsos: una palmada y cuenta hasta 4' }),
+    'w | h h | q q q q | w', { how: '<b>Redonda</b> = 4 pulsos: una nota y cuenta hasta 4' }),
   n1_04: E('Negras, blancas y redondas', 'Las tres primeras figuras mezcladas', [4, 4],
     'q q h | h q q | q h q | w', { how: 'Mira la figura antes de tocarla · cuenta siempre los 4 pulsos' }),
   n1_05: E('El silencio de negra', 'Un pulso sin tocar: el silencio también se cuenta', [4, 4],
@@ -31,7 +31,7 @@ module.exports = {
   n1_10: E('Corcheas y negras', 'Cambiar entre uno y dos golpes por pulso', [4, 4],
     'q 8 8 q 8 8 | 8 8 8 8 h | q q 8 8 8 8 | w', { how: 'Di la <b>"y"</b> en voz alta aunque no toques en ella' }),
   n1_11: E('El silencio de corchea', 'Tocar solo en la "y": el primer contratiempo', [4, 4],
-    'q 8r 8 q 8r 8 | 8r 8 8r 8 h | q q 8r 8 q | w', { how: '<b>Silencio de corchea</b>: la palmada cae en la "y"' }),
+    'q 8r 8 q 8r 8 | 8r 8 8r 8 h | q q 8r 8 q | w', { how: '<b>Silencio de corchea</b>: la nota cae en la "y"' }),
   n1_12: E('Acentos en corcheas', 'Corcheas seguidas con el acento cambiando de sitio', [4, 4],
     '8> 8 8 8 8 8 8 8 | 8> 8 8 8 8> 8 8 8 | 8> 8 8> 8 8> 8 8> 8 | 8 8> 8 8> 8 8> 8 8>', { how: 'Toca todas las corcheas y <b>marca más fuerte</b> las del acento (&gt;)' }),
 

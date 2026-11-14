@@ -142,6 +142,8 @@ const tilde = (p) => path.resolve(String(p).replace(/^~/, os.homedir()));
       const dir = path.join(out, key);
       fs.mkdirSync(dir, { recursive: true });
       const dest = path.join(dir, f.replace(/\.XML$/i, `_Forma${form}.json`));
+      // Tonalidad menor (<Nombre>-Am.XML): la app solo guarda la tónica, así que el rótulo va aparte ("A menor").
+      if (/m$/.test(key)) res.s.keyLabel = key.replace(/m$/, '').replace(/s$/, '#') + ' menor';
       fs.writeFileSync(dest, JSON.stringify(res.s));
       console.log(`✓ ${path.relative(out, dest)}  ${res.status}`);
     }

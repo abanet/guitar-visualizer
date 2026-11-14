@@ -138,10 +138,12 @@ function parseArgs(argv) {
   const posIdx = POS_LABELS.indexOf(posLabel), scale = PENTA[args.scale];
   if (args.scale && !scale) throw new Error('--scale: ' + Object.keys(PENTA).join(' | '));
   const seqKeys = (args.seqs || 'terceras,triadas,cuatriadas').split(',').map(s => s.trim()).filter(s => SEQS[s]);
+  // --sub N (11-12, Alberto: las triadas en tresillos le iban rápidas): notas a subdivisión fija (1 = negras, 2 = corcheas).
+  if (args.sub && seqKeys.length) SEQS[seqKeys[0]] = { ...SEQS[seqKeys[0]], sub: Number(args.sub) };
   if (args['seq-name'] && seqKeys.length) SEQS[seqKeys[0]] = { ...SEQS[seqKeys[0]], name: String(args['seq-name']) };   // rótulo en pantalla alternativo (p.ej. "Tríadas diatónicas" con tilde)
   const beat = 60 / bpm;
   const tempos = args.tempos ? String(args.tempos).split(',').map(Number).filter(n => n > 0) : null;
-  const ruta = args.ruta === 'caja' || args.ruta === 'tonica' ? args.ruta : (tempos ? 'caja' : 'tonica');   // progresivo: posición entera por defecto
+  const ruta = ['caja', 'tonica', 'subida'].includes(args.ruta) ? args.ruta : (tempos ? 'caja' : 'tonica');   // progresivo: posición entera por defecto
   const antic = ['grupo', 'todo'].includes(args.anticipa) ? args.anticipa : 'no';
   const ladderTempos = args.ladder ? String(args.ladder).split(',').map(Number).filter(n => n > 0) : tempos;   // --ladder: escalera que se DIBUJA (para clips de prueba de unas pocas vueltas)
   const backingDir = args.backing ? path.resolve(String(args.backing).replace(/^~/, os.homedir())) : null;
@@ -162,6 +164,17 @@ function parseArgs(argv) {
     return asActiveNotes().map(n => ({ string: n.string, fret: n.fret, label: n.note, isRoot: !!n.isRoot,
       degree: SCALE.indexOf(((n.st - rootPc) % 12 + 12) % 12) }));
   }, { root, posIdx });
+  // --caja abierta-1a (Alberto 11-12): posición abierta (trastes 0-3 de la escala en todas las cuerdas) y, a partir de
+  // ahí, la escala sigue SOLO por la 1ª cuerda hasta el traste 12. Con --ruta subida y triadas: desde la 6ª al aire
+  // (Em) hasta la última triada que cabe (en C, A-C-E con el E del traste 12). Sustituye a la caja CAGED.
+  if (args.caja === 'abierta-1a') {
+    const rootPc = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 }[root];
+    const SC = [0, 2, 4, 5, 7, 9, 11], NM = { C: ['C', 'D', 'E', 'F', 'G', 'A', 'B'] }[root];
+    if (rootPc === undefined || !NM) throw new Error('--caja abierta-1a: de momento solo --root C');
+    const deg = m => SC.indexOf(((m - rootPc) % 12 + 12) % 12);
+    box.length = 0;
+    for (let st = 0; st < 6; st++) for (let f = 0; f <= (st === 5 ? 12 : 3); f++) { const d = deg(OPEN_MIDI[st] + f); if (d >= 0) box.push({ string: st, fret: f, label: NM[d], isRoot: d === 0, degree: d }); }
+  }
   // --closed: la misma posición 12 trastes más arriba, sin cuerdas al aire (vídeo "Forma X cerrada").
   if (args.closed) box.forEach(n => { n.fret += 12; });
   const notes = box.map(n => ({ ...n, midi: OPEN_MIDI[n.string] + n.fret })).sort((a, b) => a.midi - b.midi);
@@ -176,6 +189,16 @@ function parseArgs(argv) {
   // vuelta hasta la tónica. Ruta 'caja': tónica grave → arriba → nota más grave de la caja → tónica
   // (recorre la posición entera y dura lo mismo en todas las formas).
   const buildGroups = (sq) => {
+    // ruta 'subida': desde la nota más grave hasta el último grupo que cabe, sin bajar (se acaba arriba).
+    // --omitir F4,G4: grupos que no se tocan (por su nota de partida, con octava; el PDF de Alberto del 11-12 salta de
+    // E-G-B a A-C-E). --final N: la nota más aguda al final, sostenida N pulsos (en el PDF, el E del 12 un compás entero).
+    if (ruta === 'subida') {
+      const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], nm = n => NN[n.midi % 12] + (Math.floor(n.midi / 12) - 1);
+      const omit = new Set(String(args.omitir || '').split(',').filter(Boolean));
+      const out = []; for (let i = 0; i + Math.max(...sq.span) < notes.length; i++) if (!omit.has(nm(notes[i]))) out.push({ idx: sq.span.map(o => i + o) });
+      if (args.final) out.push({ idx: [notes.length - 1], beats: Number(args.final) });
+      return out;
+    }
     const top = Math.max(...sq.span), up = i => ({ idx: sq.span.map(o => i + o) }), down = i => ({ idx: sq.span.map(o => i + o).reverse() });
     const starts = []; for (let i = first; i + top < notes.length; i++) starts.push(i);
     if (ruta !== 'caja' || first === 0) return [...starts.map(up), ...starts.slice(0, -1).reverse().map(down)];
@@ -207,14 +230,15 @@ function parseArgs(argv) {
       else if (bpm && antic === 'grupo') g.idx.forEach(ix => st.set(key(notes[ix]), 'pend'));
       g.idx.forEach((ix, j) => {
         st.set(key(notes[ix]), 'active');
-        const caption = bpm ? '' : chord ? `${base} · ${chord}` : base, nb = sq.sub ? 1 / sq.sub : gb / g.idx.length, at = sq.sub ? nCount++ * nb : gi * gb + j * nb;   // pulsos que dura la nota / pulso en que cae
+        const caption = bpm ? '' : chord ? `${base} · ${chord}` : base, nb = g.beats ? g.beats / g.idx.length : sq.sub ? 1 / sq.sub : gb / g.idx.length, at = sq.sub ? nCount / sq.sub : gi * gb + j * nb;
+        if (sq.sub) nCount += nb * sq.sub;   // pulsos que dura la nota / pulso en que cae
         const metro = k => bpm ? { bpm, beat: Math.floor(at + k + 1e-9) % 4 } : undefined;
         const nextIx = groups[gi + 1] ? groups[gi + 1].idx[0] : undefined;                // 1ª nota del grupo SIGUIENTE, durante todo el grupo
         const ring = bpm && antic === 'grupo' && args.pista && nextIx !== undefined && j * (gb / g.idx.length) >= gb - 1 - 1e-9 ? key(notes[nextIx]) : undefined;   // solo en el último pulso del grupo
         const strip = !bpm ? undefined : sq.suffix ? { on: [g.idx.length > 1 ? chordRoot.degree : notes[ix].degree] }
           : { on: g.idx.slice(0, j + 1).map(i => notes[i].degree), q: g.idx.length === 2 ? ([4, 9].includes(Math.abs(notes[g.idx[0]].midi - notes[g.idx[1]].midi)) ? 'may' : 'men') : undefined };   // 3ª/6ª mayor (4/9 semitonos) o menor (3/8)
         const snap = new Map(st); if (bpm && antic === 'grupo') snap.set(key(notes[ix]), 'flash');   // tres niveles: AHORA (brillo + halo) / ya tocada / pendiente (tenue)
-        const vel = sq.sub && sq.span.length > 1 ? (j === 0 ? 1 : 0.55) : undefined;   // acento en la 1ª nota de cada grupo (solo con sub)
+        const vel = sq.sub && sq.span.length > 1 && !g.beats ? (j === 0 ? 1 : 0.55) : undefined;   // acento en la 1ª nota de cada grupo (solo con sub)
         if (nb <= 1) steps.push({ state: snap, dur: b * nb, caption, sound: notes[ix], vel, metro: metro(0), strip, lap, ring });
         else for (let k = 0; k < nb; k++) steps.push({ state: new Map(snap), dur: b, caption, sound: k ? undefined : notes[ix], metro: metro(k), strip, lap, ring });   // nota larga: un paso por pulso (metrónomo)
       });
@@ -222,13 +246,14 @@ function parseArgs(argv) {
     // sub: si la vuelta no acaba en pulso entero, la última nota se alarga hasta el pulso (el respiro empieza en pulso).
     if (sq.sub) { const rem = Math.ceil(nCount / sq.sub - 1e-9) - nCount / sq.sub; if (rem > 1e-9) steps[steps.length - 1].dur += b * rem; }
   };
-  const seqBeatsOf = (sq, groups, gb) => sq.sub ? Math.ceil((anaOf(sq) + groups.reduce((a, g) => a + g.idx.length, 0)) / sq.sub - 1e-9) : groups.length * gb;
+  const seqBeatsOf = (sq, groups, gb) => sq.sub ? Math.ceil((anaOf(sq) + groups.reduce((a, g) => a + (g.beats ? g.beats * sq.sub : g.idx.length), 0)) / sq.sub - 1e-9) : groups.reduce((a, g) => a + (g.beats || gb), 0);
   const clicks = []; let lapBeats = 0;
   if (tempos) {
     // Progresivo: UNA secuencia, una vuelta entera por tempo; el tempo sube al volver a empezar en graves.
     // La vuelta se redondea a compases de 4/4 con al menos 2 pulsos de respiro (aviso del tempo siguiente).
     const sq = SEQS[seqKeys[0]], groups = buildSeq(sq), gb = sq.progBeats || 1, seqBeats = seqBeatsOf(sq, groups, gb);
-    lapBeats = Math.ceil((seqBeats + 2) / 4) * 4;
+    const notaLarga = groups[groups.length - 1].beats >= 2;   // --final: la nota sostenida hace de respiro
+    lapBeats = Math.ceil((seqBeats + (notaLarga ? 0 : 2)) / 4) * 4;
     let tt = 0;
     const tick = (n, b, from) => { if (!backingDir) for (let k = 0; k < n; k++) clicks.push({ t: tt + k * b, accent: (from + k) % 4 === 0 }); tt += n * b; };
     const countBeats = backingDir ? 8 : 4;                                          // la base trae 2 compases de cuenta
@@ -269,7 +294,7 @@ function parseArgs(argv) {
   for (const s of steps) {
     const sig = s.caption + '|' + (s.aviso || '') + '|' + (s.metro ? `${s.metro.bpm}:${s.metro.beat}:${s.metro.next || ''}` : '') + '|' + (s.strip ? s.strip.on.join(',') + (s.strip.q || '') : '') + '|' + (s.lap === undefined ? '' : s.lap) + '|' + (s.ring || '') + '|' + notes.map(n => s.state.get(key(n))[0]).join('');
     if (!cache.has(sig)) {
-      const data = { title: `${scale ? `${scale.name} de ${root}` : `Escala de ${root} mayor`} · Forma ${posLabel}${args.closed ? ' cerrada' : ''}`, subtitle: tempos ? `Patrones melódicos · ${SEQS[seqKeys[0]].name}` : 'Secuencias dentro de la posición', caption: s.caption, ...(s.aviso ? { aviso: s.aviso } : {}), metro: s.metro,
+      const data = { title: args.titulo ? String(args.titulo) : `${scale ? `${scale.name} de ${root}` : `Escala de ${root} mayor`} · Forma ${posLabel}${args.closed ? ' cerrada' : ''}`, subtitle: tempos ? `Patrones melódicos · ${SEQS[seqKeys[0]].name}` : 'Secuencias dentro de la posición', caption: s.caption, ...(s.aviso ? { aviso: s.aviso } : {}), metro: s.metro,
         ladder: tempos && s.lap !== undefined ? { tempos: ladderTempos, cur: ladderTempos.indexOf(tempos[s.lap]) } : undefined,
         strip: s.strip && tempos ? { items: stripItems(seqKeys[0]), on: s.strip.on, q: s.strip.q, pill: SEQS[seqKeys[0]].span.length === 2, iv: SEQS[seqKeys[0]].span[1] === 5 ? '6ª' : '3ª', qText: scale && s.strip.q ? (s.strip.q === 'may' ? '3ª mayor' : '4ª justa') : undefined } : undefined, fretMin, fretMax,
         notes: notes.map(n => ({ string: n.string, fret: n.fret, label: n.label, isRoot: n.isRoot, ...(n.isBlue ? { isBlue: true } : {}), state: s.state.get(key(n)), ring: s.ring === key(n) })) };
@@ -308,7 +333,7 @@ function parseArgs(argv) {
   const list = path.join(tmp, 'list.txt');
   fs.writeFileSync(list, steps.map(s => `file '${s.png}'\nduration ${s.dur.toFixed(4)}`).join('\n') + `\nfile '${steps[steps.length - 1].png}'\n`);
   const rootF = root.replace('#', 's'), sq0 = SEQS[seqKeys[0]];
-  const out = path.join(outDir, tempos
+  const out = args.nombre ? path.join(outDir, String(args.nombre).replace(/\.mp4$/, '') + '.mp4') : path.join(outDir, tempos
     ? `${scale ? `${scale.file}_${sq0.pfile || sq0.file}` : sq0.file || sq0.name.replace(/\s+/g, '')}_${rootF}_Forma${posLabel}${args.closed ? '_Cerrada' : ''}_${tempos[0]}-${tempos[tempos.length - 1]}bpm${ruta === 'tonica' ? '_tonica' : ''}.mp4`
     : `${rootF}_Forma${posLabel}${args.closed ? '_Cerrada' : ''}_Secuencias.mp4`);
   // Modo progresivo: base rítmica (--backing <biblioteca>) o, sin ella, claqueta.

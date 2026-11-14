@@ -2556,8 +2556,14 @@ function fnCC(fn){const u=fn.toUpperCase();return fn==='x'?'cx':'c'+u.replace(/[
 function fnBC(fn){const u=fn.toUpperCase();return fn==='x'?'bgx':'bg'+u.replace(/[^IVX]/g,'');}
 function fnPill(fn){const u=fn.toUpperCase();const m={'I':'fn-I','II':'fn-II','III':'fn-III','IV':'fn-IV','V':'fn-V','VI':'fn-VI','VII':'fn-VII'};return m[u]||'fn-x';}
 function fmt(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');}
-function syncKey(key){document.getElementById('keySelect').value=key;document.getElementById('keySelect2').value=key;document.getElementById('vKey').textContent='Tonalidad: '+key;renderEditor();if(currentChordData)renderScaleRow(currentChordData.chord,currentChordData.fn);}
-function syncKey2(){const k=document.getElementById('keySelect2').value;document.getElementById('keySelect').value=k;document.getElementById('vKey').textContent='Tonalidad: '+k;renderEditor();}
+// Rótulo de tonalidad de la sesión (v4.6.13). El selector de tonalidad solo tiene tónicas (A, Bb…), así que una
+// sesión en menor salía rotulada "Tonalidad: A" (visto el 11-14 en los arpegios del ii–V–i menor en Am). Una sesión
+// puede traer keyLabel ("A menor"); se usa mientras la tonalidad elegida siga siendo la de la sesión. Sin keyLabel
+// (todas las sesiones anteriores) el rótulo es el de siempre.
+let _keyLabel=null;
+function keyLblTxt(key){return 'Tonalidad: '+(_keyLabel&&_keyLabel.key===key?_keyLabel.txt:key);}
+function syncKey(key){document.getElementById('keySelect').value=key;document.getElementById('keySelect2').value=key;document.getElementById('vKey').textContent=keyLblTxt(key);renderEditor();if(currentChordData)renderScaleRow(currentChordData.chord,currentChordData.fn);}
+function syncKey2(){const k=document.getElementById('keySelect2').value;document.getElementById('keySelect').value=k;document.getElementById('vKey').textContent=keyLblTxt(k);renderEditor();}
 function onBpmChange(v){document.getElementById('vBpm').textContent=(v||'—')+' bpm';updateIntroLbl();checkReady();}
 function updateIntroLbl(){const b=getBPM(),i=getIntro(),el=document.getElementById('introLbl');if(b>0&&i>0)el.textContent='= '+((60/b)*getBeatsAtBar(0)*i).toFixed(1)+'s';else if(i===0)el.textContent='sin intro';else el.textContent='BPM necesario';}
 
@@ -3220,7 +3226,7 @@ function renderEditor(){
    if(_tgc)_tgc.style.display=hasData?'block':'none';}
   try{spRenderPanel();}catch(e){}
   try{renderTriadPerLapRows();}catch(e){}
-  document.getElementById('vKey').textContent='Tonalidad: '+key;
+  document.getElementById('vKey').textContent=keyLblTxt(key);
   if(!hasData)return;
 
   const ct=document.getElementById('cycleTable');ct.innerHTML='';
@@ -3852,6 +3858,7 @@ async function applySession(s){
         if(typeof ssApplySaveData==='function')ssApplySaveData(s.scaleStory);
         else window._ssPendingSession=s.scaleStory;
       }
+      _keyLabel=(s.key&&s.keyLabel)?{key:s.key,txt:s.keyLabel}:null;
       if(s.key)syncKey(s.key);
       if(s.bpm){document.getElementById('bpmInput').value=s.bpm;onBpmChange(s.bpm);invalidateBarCache();}
       if(s.intro!=null){document.getElementById('introCount').value=s.intro;updateIntroLbl();}
@@ -3954,7 +3961,7 @@ function loadSession(input){
 
 // ── AUTOSAVE ─────────────────────────────────────────────────────────────────
 const AUTOSAVE_KEY='gv_autosave';
-const APP_VERSION='4.6.12';
+const APP_VERSION='4.6.13';
 console.log('%cGuitar Visualizer v'+APP_VERSION,'font-weight:bold');
 try{const _vb=document.getElementById('appVersionBadge');if(_vb)_vb.textContent='v'+APP_VERSION;}catch(e){}
 let _autosaveLast='';

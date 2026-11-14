@@ -99,7 +99,19 @@ async function render(D) {
     beams.forEach(bm => { const ns = bm.getNotes(), c = ns[ns.length - 1].__i < D.cur ? WHITE : (ns.some(q => q.__i === D.cur) ? GOLD : GREY); bm.setStyle({ fillStyle: c, strokeStyle: c }); ctx.setFillStyle(c); ctx.setStrokeStyle(c); bm.setContext(ctx).draw(); });
     allNotes.push(...notes);
   });
-  allNotes.forEach((n, k) => { const m = allNotes[k + 1]; if (n.__n.tie && m) { const c = n.__i < D.cur ? WHITE : GREY; ctx.setFillStyle(c); ctx.setStrokeStyle(c); new VF.StaveTie({ firstNote: n, lastNote: m, firstIndexes: [0], lastIndexes: [0] }).setContext(ctx).draw(); } });
+  // Ligaduras (11-11, Alberto: "que se lea bien la partitura, el símbolo de ligado no se entendía muy bien"): más gruesas,
+  // más curvas y siempre claras (no en el gris de las notas que vienen); si cruzan de una fila a otra, media ligadura
+  // al final de la primera fila y otra al principio de la segunda, como en una partitura impresa.
+  const fila = q => Math.floor(q.__b / perRow);
+  // Dibujada a mano (la de VexFlow sale fina y pequeñita): media luna gruesa bajo las cabezas, de una a otra.
+  const cabeza = q => ({ x: q.getAbsoluteX() + 5, y: q.getYs()[0] });
+  const liga = (a2, b2, c) => {
+    const p1 = a2 ? cabeza(a2) : { x: cabeza(b2).x - 34, y: cabeza(b2).y }, p2 = b2 ? cabeza(b2) : { x: p1.x + 34, y: p1.y };
+    const x1 = p1.x - 1, x2 = p2.x + 1, y = p1.y + 7, prof = Math.max(11, Math.min(18, (x2 - x1) / 3)), gr = 3.6, mx = (x1 + x2) / 2;
+    ctx.setFillStyle(c); ctx.beginPath(); ctx.moveTo(x1, y);
+    ctx.quadraticCurveTo(mx, y + prof * 2, x2, y); ctx.quadraticCurveTo(mx, y + prof * 2 - gr * 2, x1, y); ctx.closePath(); ctx.fill(); };
+  allNotes.forEach((n, k) => { const m = allNotes[k + 1]; if (!n.__n.tie || !m) return; const c = n.__i < D.cur ? WHITE : n.__i === D.cur || m.__i === D.cur ? GOLD : 'rgba(255,255,255,.8)';
+    if (fila(n) === fila(m)) liga(n, m, c); else { liga(n, null, c); liga(null, m, c); } });
   // Conteo bajo cada compás: número en cada pulso y "e / y / a" donde empieza una nota; el pulso en curso brilla.
   const over = document.getElementById('over'); let h = '';
   const xs = allNotes.map(n => ({ at: n.__at, x: n.getAbsoluteX() * SC + 6 * SC, b: n.__b }));

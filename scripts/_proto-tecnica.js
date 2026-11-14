@@ -124,7 +124,7 @@ function parseArgs(argv) {
   const pendState = () => { const st = new Map(N.map(n => [key(n), 'ghost'])); if (P.proximas) return st; items.filter(it => !it.r).forEach(it => [it, ...(it.also || [])].forEach(o => st.set(key(o), 'pend'))); return st; };
   const first = items.find(it => !it.r);
   // Silencios pulso a pulso (el metrónomo visual sigue marcando); lead = avisa de la primera nota de la vuelta.
-  const rest = (beats, b, from, bpm, lap, next, cur) => { if (beats < EPS) return; const n = Math.max(1, Math.round(beats / 0.5)); for (let k = 0; k < n; k++) steps.push({ beat: cur >= 0 ? from + k * beats / n : undefined, state: pendState(), dur: b * beats / n, caption: P.cambioMitad && lap >= MID ? P.capCambio || '' : '', metro: { bpm, beat: Math.floor(from + k * beats / n + EPS) % 4, next }, lap, cur, bend: first.bend ? { [key(first)]: bendMark(first, 0) } : {} }); };
+  const rest = (beats, b, from, bpm, lap, next, cur) => { if (beats < EPS) return; const n = Math.max(1, Math.round(beats / 0.5)); for (let k = 0; k < n; k++) steps.push({ beat: cur >= 0 ? from + k * beats / n : undefined, state: pendState(), dur: b * beats / n, caption: P.capVueltas ? P.capVueltas[vActual] : P.cambioMitad && lap >= MID ? P.capCambio || '' : '', metro: { bpm, beat: Math.floor(from + k * beats / n + EPS) % 4, next }, lap, cur, bend: first.bend ? { [key(first)]: bendMark(first, 0) } : {} }); };
   // P.proximas = K (Alberto 11-05, cromática a octavas): solo se destacan las K notas que vienen; las ya tocadas vuelven
   // a fantasma. Si no, en un ejercicio que recorre todo el mástil acaban todas marcadas y "es un poco lioso".
   const keysOf = it => [it, ...(it.also || [])].map(key);
@@ -145,7 +145,7 @@ function parseArgs(argv) {
     const sig = RECORRIDO && VARS[lap + 1] ? new Set(VARS[lap + 1].items.filter(it => !it.r).map(key).filter(k2 => st.get(k2) !== 'pend')) : null;
     items.forEach((it, i) => {
       if (P.proximas) { const p0 = proxState(i); st.clear(); p0.forEach((v, k2) => st.set(k2, v)); }
-      const metroAt = x => ({ bpm, beat: Math.floor(it.at + x + EPS) % 4 }), caption = it.cap || (P.seguido ? (P.cambioMitad && lap >= MID ? P.capCambio || '' : '') : mute ? 'TU TURNO' : 'ESCUCHA');   // it.cap (11-09): aviso propio de la nota ("DÍA 7" en las 24 digitaciones del Spider)
+      const metroAt = x => ({ bpm, beat: Math.floor(it.at + x + EPS) % 4 }), caption = it.cap || (P.seguido ? (P.capVueltas ? P.capVueltas[vActual] : P.cambioMitad && lap >= MID ? P.capCambio || '' : '') : mute ? 'TU TURNO' : 'ESCUCHA');   // it.cap (11-09): aviso propio de la nota ("DÍA 7" en las 24 digitaciones del Spider)
       if (it.r) { const n = Math.max(1, Math.round(it.d / 0.5)); for (let k = 0; k < n; k++) steps.push({ beat: it.at + k * it.d / n, state: new Map(st), dur: b * it.d / n, caption, metro: metroAt(k * it.d / n), lap, cur: i, bend: {} }); return; }
       const keys = [it, ...(it.also || [])].map(key), n = Math.max(1, Math.round(it.bend ? it.d * 24 : it.d / 0.5)), slice = it.d / n, bd = it.bend ? bendOf(it, b) : null;
       const f = fq(OPEN_MIDI[it.s] + it.f), fT = f * Math.pow(2, (it.bend || 0) / 12);
@@ -192,6 +192,9 @@ function parseArgs(argv) {
     // recorrido en sentido contrario). Antes, un compás sin notas con cuenta atrás y el rótulo P.avisoCambio; durante
     // toda la segunda mitad, la etiqueta P.capCambio arriba a la izquierda.
     else if (P.cambioMitad && li === MID) for (let k = 0; k < 4; k++) steps.push({ state: pendState(), dur: b, caption: P.capCambio || '', rotulo: P.avisoCambio, metro: { bpm, beat: k, cuenta: 4 - k }, lap: li, cur: -1, bend: {} });
+    // P.avisoVuelta (11-11 v2, ligados/púa por formas): el sentido cambia en CADA tempo; antes, un compás sin notas
+    // con cuenta atrás y el aviso de la versión que entra (P.avisos[k]); la etiqueta de arriba dice desde dónde se empieza.
+    else if (P.avisoVuelta && li > 0) for (let k = 0; k < 4; k++) steps.push({ state: pendState(), dur: b, caption: P.capVueltas ? P.capVueltas[vActual] : '', rotulo: P.avisos[vActual], metro: { bpm, beat: k, cuenta: 4 - k }, lap: li, cur: -1, bend: {} });
     pushLap(b, bpm, li, false); if (li === tempos.length - 1) iFinal = steps.length; rest(gap, b, seqBeats, bpm, li, P.seguido ? tempos[li + 1] : undefined, items.length);
     if (!P.seguido) { pushLap(b, bpm, li, true); rest(gap, b, seqBeats, bpm, li, tempos[li + 1], items.length); }
     for (let k = desde; k < steps.length; k++) steps[k].v = vActual;
@@ -277,7 +280,7 @@ function parseArgs(argv) {
 
   const list = path.join(tmp, 'list.txt');
   fs.writeFileSync(list, steps.map(s => `file '${s.png}'\nduration ${s.dur.toFixed(4)}`).join('\n') + `\nfile '${steps[steps.length - 1].png}'\n`);
-  const bw = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, P.seguido ? lapBeats : lapBeats * 2, COLA, bw, ENTRADA, (i) => (P.compasEntreVueltas || (P.cambioMitad && i === MID) ? 4 : 0));   // seguido: una vuelta por tempo
+  const bw = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, P.seguido ? lapBeats : lapBeats * 2, COLA, bw, ENTRADA, (i) => (P.compasEntreVueltas || (P.cambioMitad && i === MID) || P.avisoVuelta ? 4 : 0));   // seguido: una vuelta por tempo
   const out = path.join(outDir, args.nombre && RECORRIDO ? `${args.nombre}_${RECORRIDO}bpm.mp4` : args.nombre ? `${args.nombre}_${tempos[0]}-${tempos[tempos.length - 1]}bpm.mp4` : `${args.num ? 'Frase' + String(args.num).padStart(2, '0') + '_' : 'Frase_'}${args.frase}_Am_${tempos[0]}-${tempos[tempos.length - 1]}bpm.mp4`);
   await execFileP('nice', ['-n', '19', 'ffmpeg', '-loglevel', 'error', '-y', '-threads', '2', '-f', 'concat', '-safe', '0', '-i', list, '-i', wav, '-i', bw,
     '-filter_complex', `[1:a]volume=${parseFloat(args['notes-vol'] || P.notesVol || 0.65)}[n];[2:a]volume=${parseFloat(args['backing-vol'] || P.backingVol || 1.3)}[b];[n][b]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]`, '-map', '0:v', '-map', '[a]',

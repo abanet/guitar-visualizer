@@ -97,16 +97,16 @@ function wav(buf) {
   for (let q = 0; q < BPB * 4; q++) { if (q % 4 === 0) clicks.push({ t, one: q === 0 }); push(-1, b0, { bpm: tempos[0], beat: Math.floor(q / 4), lap: 0, caption: 'PREPÁRATE', cur: -1, pulse: -1, intro: true }); t += b0 / 4; }
   tempos.forEach((bpm, li) => {
     const b = 60 / bpm;
-    ['ESCUCHA', 'TU TURNO'].forEach(caption => {
-      for (let q = 0; q < lapBeats * 4; q++) {
-        const a = q / 4, pulse = Math.floor(a + EPS);
-        if (q % 4 === 0) clicks.push({ t, one: pulse % BPB === 0 });
-        const n = flat.find(x => Math.abs(x.at - a) < EPS);
-        if (caption === 'ESCUCHA' && n && n.sound) claps.push({ t, acc: n.acc, dur: n.len * b });
-        push(a, b, { bpm, beat: pulse % BPB, lap: li, caption, cur: curAt(a), pulse });
-        t += b / 4;
-      }
-    });
+    // 11-11 (Alberto: "no me gusta lo de escucha y tu turno, los ejercicios son para hacer encima… yo haría que
+    // sonara siempre, así el oído, si lo hace mal, corrige"): una sola vuelta por tempo y el ritmo suena siempre.
+    for (let q = 0; q < lapBeats * 4; q++) {
+      const a = q / 4, pulse = Math.floor(a + EPS);
+      if (q % 4 === 0) clicks.push({ t, one: pulse % BPB === 0 });
+      const n = flat.find(x => Math.abs(x.at - a) < EPS);
+      if (n && n.sound) claps.push({ t, acc: n.acc, dur: n.len * b });
+      push(a, b, { bpm, beat: pulse % BPB, lap: li, caption: '', cur: curAt(a), pulse });
+      t += b / 4;
+    }
   });
   steps.push({ dur: 2, bpm: tempos[tempos.length - 1], beat: -1, lap: tempos.length, caption: '', cur: -1, pulse: -1 });
   const total = t + 2;
@@ -120,7 +120,7 @@ function wav(buf) {
   for (const s of steps) {
     const data = { title: `Lectura rítmica · ${LEVEL[lvl] || ''}`, subtitle: `${args.num ? 'Ejercicio ' + args.num + ' · ' : ''}${P.name}`, caption: s.caption, how: P.how,
       bpm: s.bpm, beat: s.beat, tempos, lap: s.lap, ts: P.ts, bars, cur: s.cur, pulse: s.pulse, nota: 'E',   // solo la nota y en inglés (Alberto 11-02: "igual lo tocan con una trompeta", "nunca Mi")
-      intro: s.intro ? { lbl: 'QUÉ TRABAJA', que, end: 'Primero escucha · luego te toca a ti' } : undefined };
+      intro: s.intro ? { lbl: 'QUÉ TRABAJA', que, end: 'Toca encima: suena siempre para que tu oído te corrija' } : undefined };
     const sig = JSON.stringify(data);
     if (!cache.has(sig)) { await page.evaluate(d => render(d), data); const png = path.join(tmp, `f${String(nPng++).padStart(4, '0')}.png`); await page.screenshot({ path: png }); cache.set(sig, png); }
     s.png = cache.get(sig);

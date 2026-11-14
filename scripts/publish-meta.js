@@ -24,7 +24,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+// v23.0 desde el 11-13: con v21.0 la subida a rupload devolvía 400 "ProcessingFailedError" (también con shorts que
+// antes se publicaron bien); el contenedor se creaba, pero el fichero no entraba. Con v23.0 sube a la primera.
+const GRAPH = 'https://graph.facebook.com/v23.0';
 const TOKEN_FILE = path.join(__dirname, '.meta-token.json');
 
 function args(argv) {
@@ -64,7 +66,7 @@ async function instagram(cfg, file, texto) {
   const tk = cfg.page_access_token;
   const c = await api('POST', `${GRAPH}/${cfg.ig_user_id}/media`,
     { media_type: 'REELS', upload_type: 'resumable', caption: texto, share_to_feed: 'true', access_token: tk });
-  await subir(c.uri || `https://rupload.facebook.com/ig-api-upload/v21.0/${c.id}`, tk, file);
+  await subir(c.uri || `https://rupload.facebook.com/ig-api-upload/v23.0/${c.id}`, tk, file);
   // Instagram procesa el vídeo antes de dejar publicarlo: se espera a FINISHED (suele ser < 1 min).
   for (let i = 0; i < 60; i++) {
     const s = await api('GET', `${GRAPH}/${c.id}`, { fields: 'status_code,status', access_token: tk });
