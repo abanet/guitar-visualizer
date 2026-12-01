@@ -20,14 +20,15 @@ _spec.loader.exec_module(exp)
 SALTO = {0: 5, 1: 5, 2: 5, 3: 4, 4: 5}
 
 
-def deriva(entrada, de, a, nuevo):
+def deriva(entrada, de, a, nuevo, paso=None):
     raiz, _ = exp.parte(entrada['name'])
     notas = []
+    if paso is None:
+        paso = 1 if a == '7' else -1
     for n in entrada['notes']:
         if n['interval'] != de:
             notas.append(dict(n))
             continue
-        paso = 1 if a == '7' else -1
         cuerda, traste = n['string'], n['fret'] + paso
         if traste < 0:                       # 5ª al aire: a la cuerda grave de al lado
             if cuerda == 0:
@@ -51,8 +52,25 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('libreria')
     p.add_argument('--out', required=True)
+    # --dim-aug (11-16, arpegios de triadas sueltos): Alberto preguntó si hacía falta un libro con los arpegios
+    # disminuido y aumentado. No: en la misma caja CAGED el dim es la triada menor con la 5ª un traste abajo y el aug la
+    # mayor con la 5ª un traste arriba. Solo AÑADE esas dos calidades; lo demás de la librería queda igual.
+    p.add_argument('--dim-aug', action='store_true')
     a = p.parse_args()
     d = json.load(open(a.libreria))
+    if a.dim_aug:
+        nuevas = []
+        for e in d['entries']:
+            if ' arpegio (' not in e.get('name', '') or not e.get('notes'):
+                continue
+            _, cal = exp.parte(e['name'])
+            if cal == 'm':
+                nuevas.append(deriva(e, '5', 'b5', 'dim', -1))
+            elif cal == '':
+                nuevas.append(deriva(e, '5', '#5', 'aug', 1))
+        viejas = [e for e in d['entries'] if not any(e.get('name', '').startswith(n['chordName'] + ' arpegio') for n in nuevas)]
+        json.dump({'folders': d['folders'], 'entries': viejas + nuevas}, open(a.out, 'w'))
+        return print(f'+{len(nuevas)} formas (dim y aug) → {a.out} ({len(viejas) + len(nuevas)} entradas)')
     nuevas = []
     for e in d['entries']:
         if ' arpegio (' not in e.get('name', '') or not e.get('notes'):

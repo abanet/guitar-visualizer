@@ -457,8 +457,11 @@ async function video() {
     NOMBRES = RUTAS.map((r) => ({ t: 'Ruta desde el traste ' + r[0].min, s: r.map((v) => v.trastes.filter((t) => t !== null).join('-')).join(' → ') }));
     kicker = 'Formas cercanas · ' + (A2 ? 'acompañar sin saltos' : 'drop 2'); desc = `Cuerdas ${c5 ? '5-4-3-2' : '4-3-2-1'} · un acorde por compás · cada ruta, dos vueltas`;
   }
+  // --ruta N: solo esa ruta (o ese sitio, en notas guía) durante todo el vídeo
+  const soloRuta = args.ruta ? Number(args.ruta) - 1 : undefined;
+  if (soloRuta !== undefined) { if (!RUTAS[soloRuta]) throw new Error('no existe la ruta ' + args.ruta); desc = desc.replace(/ · cada ruta, dos vueltas$/, '').replace(/ · una forma por compás$/, '') + (guias ? ' · solo ' + NOMBRES[soloRuta].t.toLowerCase() : ' · solo la ruta ' + args.ruta + ' (desde el traste ' + RUTAS[soloRuta][0].min + ')'); }
   const mov2 = (x, y) => (guias ? x.midi.map((m, i) => (m === y.midi[i] ? null : nombrePc(m % 12) + ' → ' + nombrePc(y.midi[i] % 12))).filter(Boolean).join(', ') || 'no se mueve nada' : movimiento(x, y));
-  const V = require('./lib/_proto-ficha-rutas.js')({ AC, TX, C, LOGO, A2, TONO, RUTAS, NOMBRES, kicker, desc, diagrama, movimiento: mov2, INV, nombrePc, ivEn, AL_AIRE, tempos, vueltasPorRuta, guias });
+  const V = require('./lib/_proto-ficha-rutas.js')({ AC, TX, C, LOGO, A2, TONO, RUTAS, NOMBRES, kicker, desc, diagrama, movimiento: mov2, INV, nombrePc, ivEn, AL_AIRE, tempos, vueltasPorRuta, guias, soloRuta });
   const h = args.html || path.join(os.tmpdir(), `bonus_video_${A2 ? 'Am' : 'G'}_${args.video}_${args.cuerdas || ''}.html`);
   fs.writeFileSync(h, V.html());
   const { chromium } = require('playwright');

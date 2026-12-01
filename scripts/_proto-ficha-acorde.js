@@ -314,11 +314,16 @@ const filaEscala = (e) => {
   e.ivs.forEach((iv) => {
     const g = grado(iv); casillas[iv === 'b5' && e.ivs.includes('5') ? 4 : g < 4 ? g : g + 1].push(iv);
   });
+  // Alberto (11-14): "hay un hueco raro en la escala" → ya no se reserva columna para la b5 de blues (dejaba un hueco
+  // en todas las filas): la blue note va en una chapita montada entre la 4ª y la 5ª, solo en la fila que la tiene. Y
+  // "que la tónica aparezca también al final, para que se vea la distancia de la 7ª a la tónica" → casilla 8.
+  const blue = casillas[4].length ? `<em class="blue ${casillas[4][0] === e.car ? 'ec' : ''}">${deletrear(RAIZ, casillas[4][0])}<i>${casillas[4][0]}</i></em>` : '';
   const ns = casillas.map((c, k) => {
+    if (k === 4) return '';
     if (!c.length) return `<span class="en hueco ${k === 4 ? 'estr' : ''}"></span>`;
     const iv = c[0], enAc = TIPO.formula.includes(iv), car = iv === e.car;
-    return `<span class="en ${k === 4 ? 'estr' : ''} ${enAc ? (iv === '1' ? 'er' : 'ea') : ''} ${car ? 'ec' : ''}">${deletrear(RAIZ, iv)}<i>${iv}</i></span>`;
-  }).join('');
+    return `<span class="en ${k === 4 ? 'estr' : ''} ${enAc ? (iv === '1' ? 'er' : 'ea') : ''} ${car ? 'ec' : ''}">${deletrear(RAIZ, iv)}<i>${iv}</i>${k === 3 ? blue : ''}</span>`;
+  }).join('') + `<span class="en er">${RAIZ}<i>1</i></span>`;
   const madre = e.grado !== undefined ? TONOS_MAYORES[(pcR - [0, 2, 4, 5, 7, 9, 11][e.grado] + 12) % 12] : null;
   const fun = madre ? `<b>${ROMANOS[e.grado]}</b> de ${madre} mayor` : '';
   return `<div class="esc" data-e="${TIPO.escalas.indexOf(e)}"><div><div class="enom">${RAIZ} ${e.nombre}</div><div class="efun">${fun || '&nbsp;'}</div></div><div class="ens">${ns}</div><div class="ecar"><b>${e.carTxt || ''}</b><span>${e.uso}</span></div></div>`;
@@ -418,10 +423,11 @@ svg text{font-family:Helvetica,Arial,sans-serif}
 .tit{position:absolute;font-size:15px;text-transform:uppercase;letter-spacing:2px;color:${C.suave}}
 .formas{position:absolute;left:60px;top:700px;display:flex;gap:6px}
 .escs{position:absolute;left:960px;top:712px;width:930px}
-.esc{display:grid;grid-template-columns:240px 470px 1fr;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid ${C.borde}}
+.esc{display:grid;grid-template-columns:240px 450px 1fr;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid ${C.borde}}
 .enom{font-size:20px;font-weight:700} .ens{display:flex;gap:6px}
 .en.hueco{background:transparent;border:1px dashed #333} .en.hueco.estr{border:none} .en.estr{width:30px;font-size:14px}
-.en{width:54px;height:42px;border-radius:8px;background:#222;color:#888;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:700;position:relative}
+.en .blue{position:absolute;right:-21px;top:-7px;width:36px;height:30px;border-radius:7px;background:#2b2b2b;border:1px solid #666;color:#bbb;font-style:normal;font-size:13px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2} .en .blue i{font-size:9px} .en .blue.ec{border:2px solid ${C.guia};color:${C.guia}}
+.en{width:50px;height:42px;border-radius:8px;background:#222;color:#888;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:700;position:relative}
 .en i{font-style:normal;font-size:11px;color:#777;font-weight:400}
 .ea{background:${C.nota};color:#fff} .ea i{color:${C.iv}} .er{background:${C.raiz};color:#fff} .er i{color:#ffd9d4}
 .ec{outline:2px solid ${C.guia};outline-offset:2px;color:${C.guia}}

@@ -3961,7 +3961,7 @@ function loadSession(input){
 
 // ── AUTOSAVE ─────────────────────────────────────────────────────────────────
 const AUTOSAVE_KEY='gv_autosave';
-const APP_VERSION='4.6.13';
+const APP_VERSION='4.6.15';
 console.log('%cGuitar Visualizer v'+APP_VERSION,'font-weight:bold');
 try{const _vb=document.getElementById('appVersionBadge');if(_vb)_vb.textContent='v'+APP_VERSION;}catch(e){}
 let _autosaveLast='';
@@ -10045,9 +10045,24 @@ function ashSendToEditor(silent){
   // SVG (las notas reales, y por tanto la ventana, son distintas aunque la forma "de origen" sea
   // la misma).
   const usedVariants=new Map(); // key "entryId|shift" -> {entry,shift,notes}
+  // v4.6.14 — Las notas se nombran según el acorde DEL TEMA, no según el de la Librería (bug visto por Alberto
+  // el 11-15 en el ii–V–i menor: "Dbm" salía con C#, E, G# y el G#m7b5 de F# menor con Ab, Cb, Gb). La Librería
+  // solo tiene una entrada por nota (C#m, Abm7b5…) con los nombres ya horneados, y el tema puede traer el
+  // enarmónico (Dbm, G#m7b5). Regla de Alberto: "un acorde se forma por terceras: D-F-A; al ser Dbm lo correcto
+  // es Db-Fb-Ab". Si la raíz del tema se escribe igual que la de la Librería no cambia nada (mismos fotogramas
+  // que antes); si no, se deletrea con spellNote desde la raíz del tema (dobles alteraciones: se queda el
+  // enarmónico simple, como en el resto de la app).
+  const ashRootOf=ch=>((ch||'').trim().match(/^([A-G][b#]?)/)||[])[1]||'';
   assignments.forEach(a=>{
-    const key=a.entry.id+'|'+a.shift;
-    if(!usedVariants.has(key))usedVariants.set(key,{entry:a.entry,shift:a.shift,notes:a.notes});
+    const rr=ashRootOf(a.chord),lr=ashRootOf(a.entry.chordName);
+    a.vkey=a.entry.id+'|'+a.shift;
+    if(rr&&lr&&rr!==lr&&noteToSt(rr)===noteToSt(lr)){
+      const rSt=noteToSt(rr);
+      a.vkey+='|'+rr;
+      a.notes=(a.notes||[]).map(n=>{const semi=((n.st-rSt)%12+12)%12;return{...n,note:spellNote(rr,n.interval,semi)||NTS[n.st]};});
+      a.respelled=true;
+    }
+    if(!usedVariants.has(a.vkey))usedVariants.set(a.vkey,{entry:a.entry,shift:a.shift,notes:a.notes,chordName:a.respelled?a.chord:(a.entry.chordName||'')});
   });
   // UNA SOLA ventana de trastes, FIJA e INMUTABLE para TODO el ejercicio (pedido explícito: "la
   // zona de mástil que se enseña tiene que ser fija e inmutable a lo largo de todo el vídeo" — no
@@ -10088,7 +10103,7 @@ function ashSendToEditor(silent){
           pentaLabel=(isMinor?'Pentatónica menor de ':'Pentatónica mayor de ')+cm[1];
         }
       }
-      const svg=arpBuildZoneSVG(v.notes,e.chordName||'','',[],lo,hi,true,null,true,pentaLabel,true);
+      const svg=arpBuildZoneSVG(v.notes,v.chordName||e.chordName||'','',[],lo,hi,true,null,true,pentaLabel,true);
       rebuilt.set(key,{svg,parsed:svgStringToParsed(svg)});
     });
     for(const a of assignments){
@@ -10096,7 +10111,7 @@ function ashSendToEditor(silent){
       const loc=barLoc[a.f.bi];if(!loc)continue;
       const target=getTargetBars(loc.ci);
       if(target&&target[loc.local]){
-        const built=rebuilt.get(a.entry.id+'|'+a.shift);
+        const built=rebuilt.get(a.vkey);
         const octTag=a.shift?(a.shift>0?'+8va':'-8va'):'';
         target[loc.local].imgs[slotIdx]={type:'svg',data:built.svg,name:a.chord+' '+(a.entry.arpKindWord||'arpegio')+' (auto, forma '+a.pos+octTag+')',
           thumb:a.entry.thumb||null,svgParsed:built.parsed?JSON.parse(JSON.stringify(built.parsed)):null};
@@ -14935,6 +14950,9 @@ function noteDisplayLabel(note, ndMode, chord){
   const lbl=note.label||'';
   const isName=/^[A-G][b#]?$/.test(lbl);
   if(ndMode==='intervals'){
+    // Acorde aumentado (11-16, arpegios de triada sueltos C aug): la nota a 8 semitonos es su 5ª aumentada, no una
+    // b6 — la tabla por semitonos no sabe del acorde y rotulaba "b6" en el G# de Caug. Solo cambia en acordes aug/+.
+    if(note.semi===8&&/^[A-G][b#]?(aug|\+)/.test(chord||'')) return '#5';
     if(note.semi!=null) return IV_SEMI_LBL[note.semi]||lbl;
     if(isName) return noteToInterval(lbl,chord||'')||lbl;
     return lbl; // ya es intervalo (o desconocido): dejar

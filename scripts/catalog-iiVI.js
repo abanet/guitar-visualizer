@@ -189,6 +189,8 @@ ${S.caps ? `⏱️ Tempi\n${S.caps.join('\n')}\n\n` : ''}🎯 So übst du es
 #gitarre #arpeggien #jazz #iiVI #CAGED #gitarrenübungen` }),
 };
 
+// 11-15 (Alberto): "ok, una tonalidad al día" → generar con --desde 2026-11-16 --cada 1 (C ya publicado; G 11-17 … F 11-27);
+// lo que sustituye a lo antiguo se saca rápido. El valor por defecto sigue siendo el semanal de abajo.
 // Calendario (Alberto 11-12): una tonalidad por semana (--cada 7), las 5 formas el mismo día a las 17:00 de España
 // (16:00 UTC en invierno), feed solo en la Forma C; empieza en C el 11-12.
 const desde = a.desde || null, hora = a.hora || '16:00', cada = Number(a.cada || 7);

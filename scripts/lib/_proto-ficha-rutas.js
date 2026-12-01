@@ -9,13 +9,14 @@
 // justo un tramo de tempo.
 // Se llama desde _proto-ficha-bonus.js (--video rutas|guias) con su contexto.
 module.exports = function rutasVideo(cx) {
-  const { AC, TX, C, LOGO, A2, TONO, RUTAS, NOMBRES, kicker, desc, diagrama, movimiento, INV, nombrePc, ivEn, AL_AIRE, tempos, vueltasPorRuta, guias } = cx;
+  const { AC, TX, C, LOGO, A2, TONO, RUTAS, NOMBRES, kicker, desc, diagrama, movimiento, INV, nombrePc, ivEn, AL_AIRE, tempos, vueltasPorRuta, guias, soloRuta } = cx;
   // ── tiempos: un compás tras otro, cada uno con su tempo (la base progresiva sube de 5 en 5) ──
   const BPMS = tempos.flatMap(([bpm, n]) => Array(n).fill(bpm)), NB = BPMS.length;
   const T0 = [0]; BPMS.forEach((b) => T0.push(T0[T0.length - 1] + 240 / b));
   // ── qué suena en cada compás: ciclo de 4 compases (ii | V | I | I); la ruta cambia cada `vueltasPorRuta` ciclos ──
   const NR = RUTAS.length, K = [0, 1, 2, 2];
-  const paso = (c) => { const ciclo = Math.floor(c / 4); return { r: Math.floor(ciclo / vueltasPorRuta) % NR, k: K[c % 4], v: ciclo % vueltasPorRuta }; };
+  // soloRuta (Alberto 11-14: "vídeos individuales para estudiar una posición concreta"): todo el vídeo en una ruta.
+  const paso = (c) => { const ciclo = Math.floor(c / 4); if (soloRuta !== undefined) return { r: soloRuta, k: K[c % 4], v: ciclo }; return { r: Math.floor(ciclo / vueltasPorRuta) % NR, k: K[c % 4], v: ciclo % vueltasPorRuta }; };
   const PASOS = BPMS.map((_, c) => (c % 4 === 0 && c === NB - 1 ? { ...paso(c - 1) } : paso(c)));   // el compás final repite el último acorde
   const id = (p) => p.r * 3 + p.k;
   // Alberto (11-14): "no sé si está muy claro qué notas se mueven y adónde, y cuáles se quedan fijas. Las que se quedan
@@ -101,8 +102,10 @@ module.exports = function rutasVideo(cx) {
     const tira = [0, 1, 2, 2].map((k, j) => `<div class="pb" data-j="${j}"><i>${FUN[j]}</i><b>${AC[k].nom}</b></div>`).join('');
     const rutasHtml = RUTAS.map((r, i) => `<div class="rt" data-r="${i}" style="opacity:0"><div class="rdg">${r.map((v, k) => `<div class="dg" data-id="${i * 3 + k}">${diagrama({ ...v, a: { ...v.a, g: [] } }, v.a.nom, v.sub || INV[v.bajo] || '', ANCHO)}</div>`).join('<div class="fl">→</div>')}</div>
       <div class="mv">${r.slice(1).map((v, k) => `<span><b>${r[k].a.nom} → ${v.a.nom}</b> ${movimiento(r[k], v)}</span>`).join('')}</div></div>`).join('');
-    const lista = RUTAS.map((r, i) => `<div class="rr" data-r="${i}"><div class="rn">${i + 1}</div><div class="rx"><b>${NOMBRES[i].t}</b><span>${NOMBRES[i].s}</span></div></div>`).join('');
-    const hayTempos = new Set(BPMS).size > 1;
+    // Vídeo de una sola ruta / un solo sitio (Alberto 11-15: "pone dos sitios del mástil, pero en todo el vídeo sale
+    // la opción 1, nunca cambia a la 2"): el rótulo dice que el vídeo es solo de esa, y las demás, que van en su vídeo.
+    const lista = RUTAS.map((r, i) => `<div class="rr" data-r="${i}"><div class="rn">${i + 1}</div><div class="rx"><b>${NOMBRES[i].t}</b><span>${NOMBRES[i].s}${soloRuta !== undefined && i !== soloRuta ? ' · otro vídeo' : ''}</span></div></div>`).join('');
+    const hayTempos = new Set(BPMS).size > 1, TPS = [...new Set(BPMS)];
     return `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0} body{width:1920px;height:1080px;background:${C.fondo};color:${C.texto};font-family:Helvetica,Arial,sans-serif;overflow:hidden;position:relative}
 svg text{font-family:Helvetica,Arial,sans-serif}
@@ -128,6 +131,11 @@ svg text{font-family:Helvetica,Arial,sans-serif}
 .ley{position:absolute;left:800px;top:170px;display:flex;gap:26px;font-size:17px;color:#bbb;align-items:center} .ley span{display:flex;align-items:center;gap:8px} .ley em{font-style:normal;color:${C.iv};margin-left:-4px} .ley i{width:20px;height:20px;border-radius:10px;display:inline-block;flex:none}
 .guia{position:absolute;left:60px;right:60px;top:1004px;padding:13px 22px;border-radius:12px;background:#151515;border-left:5px solid ${C.iv};font-size:21px;color:#ccc} .guia b{color:#fff}
 .tp{position:absolute;right:26px;top:140px;width:70px;text-align:center;font-size:17px;color:${C.iv};font-weight:700}
+/* Escalera del tempo (Alberto 11-16: "estaría bien que se viera la escalera del tempo, pero no sé si hay mucho espacio"):
+   va en el hueco bajo el nombre del acorde, en horizontal; solo en los vídeos progresivos. */
+.esc{position:absolute;left:60px;top:872px;width:372px} .esc .et{font-size:17px;color:#aaa;margin-bottom:8px} .esc .et b{color:${C.iv};font-size:20px}
+.esc .eb{display:flex;align-items:flex-end;gap:5px;height:66px} .esc .ep{flex:1;border-radius:4px 4px 0 0;background:#2c2c2c} .esc .ep.he{background:#6b5a1c} .esc .ep.on{background:${C.iv}}
+.esc .en{display:flex;gap:5px;margin-top:4px} .esc .en span{flex:1;text-align:center;font-size:${TPS.length > 7 ? 12 : 15}px;color:#777} .esc .en span.on{color:#fff;font-weight:700}
 </style></head><body>
 <div class="h"><div class="k">${kicker}</div><div class="nom">${TX.grande} <span style="font-size:52px;color:#ddd;letter-spacing:0">${TX.sub}</span></div><div class="d">${desc}</div></div>
 <div class="tira">${tira}</div>
@@ -135,13 +143,14 @@ svg text{font-family:Helvetica,Arial,sans-serif}
 <div class="mastil">${mastil()}</div>
 <div class="izq"><div class="fnum" id="fnum"></div><div class="act" id="act"></div><div class="inv" id="inv"></div><div class="sig" id="sig"></div><div class="vu" id="vu"></div></div>
 ${rutasHtml}
-<div class="lista"><div class="lk">${NR > 2 ? 'Las ' + NR + ' rutas' : 'Dos sitios del mástil'}</div>${lista}</div>
+<div class="lista"><div class="lk">${soloRuta !== undefined ? 'Este vídeo: solo ' + (NR > 2 ? 'la ruta ' : 'el sitio ') + (soloRuta + 1) : NR > 2 ? 'Las ' + NR + ' rutas' : 'Dos sitios del mástil'}</div>${lista}</div>
 <div class="guia"><b>Notas guía = la 3ª y la 7ª.</b> La 3ª dice si el acorde es mayor o menor y la 7ª, qué clase de séptima lleva: son las que lo distinguen. ${A2 ? `En el ${AC[2].nom} (triada) llegan a la b3 y a la tónica.` : 'Al cambiar de acorde casi no se mueven.'}</div>
 <img class="marca" src="${LOGO}">
 <div style="position:absolute;right:30px;top:92px;width:61px;text-align:center"><div style="display:flex;gap:7px">${[0, 1, 2, 3].map(() => '<span class="bt" style="width:10px;height:10px;border-radius:5px;background:#ddd;display:inline-block"></span>').join('')}</div><div id="cc" style="font-size:14px;color:#888;margin-top:4px"></div></div>
 <div class="tp" id="tp"></div>
+${hayTempos ? `<div class="esc"><div class="et" id="et"></div><div class="eb">${TPS.map((_, i) => `<div class="ep" style="height:${Math.round(30 + 70 * i / (TPS.length - 1))}%"></div>`).join('')}</div><div class="en">${TPS.map((b) => `<span>${b}</span>`).join('')}</div></div>` : ''}
 <script>
-const T0=${JSON.stringify(T0.map((x) => +x.toFixed(4)))}, BPMS=${JSON.stringify(BPMS)}, NB=${NB}, NR=${NR}, VPR=${vueltasPorRuta}, HAYT=${hayTempos};
+const T0=${JSON.stringify(T0.map((x) => +x.toFixed(4)))}, BPMS=${JSON.stringify(BPMS)}, NB=${NB}, NR=${NR}, VPR=${soloRuta !== undefined ? Math.floor((NB - 1) / 4) : vueltasPorRuta}, HAYT=${hayTempos}, TPS=${JSON.stringify(TPS)};
 const PASOS=${JSON.stringify(PASOS)}, KEY=${JSON.stringify(KEY)}, KT0=${JSON.stringify(KT0.map((x) => +x.toFixed(4)))};
 const NOM=${JSON.stringify(RUTAS.map((r) => r.map((v) => ({ n: v.a.nom, s: v.sub || INV[v.bajo] || '' }))))};
 const $$=(q)=>[...document.querySelectorAll(q)], id=(p)=>p.r*3+p.k;
@@ -163,7 +172,7 @@ window.setT=function(t){
   $$('.dg').forEach((n)=>{ const i=+n.dataset.id; n.className='dg'+(i===cur?' on':(i===nxt?' sg':'')); });
   $$('.rr').forEach((n)=>{ const r=+n.dataset.r; n.className='rr'+(r===p.r?' on':''); });
   $$('.pb').forEach((n)=>{ n.className='pb'+((t>=0||true)&&+n.dataset.j===c%4&&c<NB-1?' on':(c===NB-1&&+n.dataset.j===3?' on':'')); });
-  document.getElementById('fnum').innerHTML='${NR > 2 ? 'Ruta' : 'Sitio'} <b>'+(p.r+1)+'</b> de '+NR;
+  document.getElementById('fnum').innerHTML='${soloRuta !== undefined ? 'Solo ' + (NR > 2 ? 'la ruta' : 'el sitio') : NR > 2 ? 'Ruta' : 'Sitio'} <b>'+(p.r+1)+'</b>${soloRuta !== undefined ? '' : " de '+NR+'"}';
   document.getElementById('act').textContent=NOM[p.r][p.k].n;
   document.getElementById('inv').textContent=NOM[p.r][p.k].s;
   document.getElementById('sig').innerHTML=nxt!==cur?'Después: <b>'+NOM[sg.r][sg.k].n+'</b>'+(sg.r!==p.r?' · cambio de ${NR > 2 ? 'ruta' : 'sitio'}':''):'';
@@ -173,6 +182,9 @@ window.setT=function(t){
   $$('.bt').forEach((n,i)=>n.style.opacity=i===beat?1:0.25);
   document.getElementById('cc').textContent=tr<0?'':cr+1;
   document.getElementById('tp').textContent=HAYT?BPMS[cr]+' bpm':'';
+  if(HAYT){ const ti=TPS.indexOf(BPMS[cr]); let q=cr; while(q<NB&&BPMS[q]===BPMS[cr]) q++; const f=q-cr;
+    $$('.ep').forEach((n,i)=>n.className='ep'+(i===ti?' on':(i<ti?' he':''))); $$('.en span').forEach((n,i)=>n.className=i===ti?'on':'');
+    document.getElementById('et').innerHTML='Tempo <b>'+BPMS[cr]+' bpm</b>'+(ti<TPS.length-1?' · sube a '+TPS[ti+1]+' en '+f+(f===1?' compás':' compases'):' · tempo final'); }
 };
 </script></body></html>`;
   }

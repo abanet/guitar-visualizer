@@ -45,9 +45,12 @@ module.exports = function formas(cx) {
   // quita la forma parcial que es un acorde completo de la lista menos UNA cuerda y con el mismo bajo: a la vista es la
   // misma digitación. En el diccionario siguen todas, cada una en su familia (ahí sí se entiende por qué se repite).
   const esCompleta = (x) => x.grupo === 'Acordes completos', bajoDe = (d) => d.trastes.findIndex((t) => t !== null);
-  const repetida = (x, todasL) => !esCompleta(x) && todasL.some((c) => esCompleta(c) && bajoDe(c.d) === bajoDe(x.d)
-    && x.d.trastes.every((t, s) => t === null || t === c.d.trastes[s])
-    && c.d.trastes.filter((t) => t !== null).length - x.d.trastes.filter((t) => t !== null).length === 1);
+  // Alberto (11-14, segunda vez): "en el vídeo del E7 se repite la primera". El filtro solo quitaba la forma parcial
+  // que era un acorde completo menos UNA cuerda con el mismo bajo; x-x-0-1-0-0 y 0-x-0-1-0-x (dos cuerdas menos) seguían
+  // saliendo y en pantalla son el mismo dibujo que 0-2-0-1-0-0. Ahora se quita del VÍDEO toda forma parcial cuyas notas
+  // estén todas, en los mismos trastes, dentro de un acorde completo de la lista. El diccionario en PDF las conserva.
+  const repetida = (x, todasL) => !esCompleta(x) && todasL.some((c) => esCompleta(c)
+    && x.d.trastes.every((t, s) => t === null || t === c.d.trastes[s]));
   const LISTA = GRUPOS.flatMap((g) => g.items).filter((x) => args.shells || !x.grupo.startsWith('Shell'))
     .filter((x, i, v) => !repetida(x, v))
     .sort((a, b) => (a.d.min + a.d.max) - (b.d.min + b.d.max) || a.d.min - b.d.min).slice(0, 30);

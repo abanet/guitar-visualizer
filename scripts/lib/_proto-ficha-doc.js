@@ -340,10 +340,13 @@ module.exports = function paginasDoc(cx) {
     }
     return `<svg width="1780" height="${Y0 + H + 28}">${g}</svg>`;
   };
-  const bloqueEsc = (e) => `<div class="be"><div class="bet"><b>${RAIZ} ${e.nombre}</b><span>${e.ivs.map(N).join(' ')}</span><em>${e.ivs.join(' ')}</em></div>
+  const bloqueEsc = (e) => `<div class="be"><div class="bet"><b>${RAIZ} ${e.nombre}</b><span>${e.ivs.map(N).join(' ')} ${RAIZ}</span><em>${e.ivs.join(' ')} 1</em></div>
     <p>${TXT[e.nombre] || ''}</p>${neckEsc(e)}</div>`;
 
   // ── Las escalas de un vistazo (Alberto 11-13): comparadas con la eólica, la más conocida.
+  // 11-16 (Alberto: "si la escala empieza en A tiene que terminar en A, así se ve el intervalo de 7 a tónica; en los
+  // vídeos sí sale así, pero en los PDF no"): columna final con la tónica en el cuadro y tónica al final en la
+  // cabecera de cada escala explicada, igual que la fila de escalas de la ficha.
   const REF = TIPO.escalas.find((e) => e.nombre.startsWith(EX ? EX.ref : DOM ? 'Mixolidia' : 'Eólica'));
   const COLS = ['1', '2', '3', '4', 'b5*', '5', '6', '7'];   // grados; b5* = casilla de la blue note
   const enCol = (e, k) => e.ivs.filter((iv) => (COLS[k] === 'b5*' ? iv === 'b5' && e.ivs.includes('5') : !(iv === 'b5' && e.ivs.includes('5')) && grado(iv) === (k < 4 ? k : k - 1)));
@@ -368,8 +371,8 @@ module.exports = function paginasDoc(cx) {
     <div class="nota"><b>De un vistazo:</b> la tónica y la 5ª (${N('1')}, ${N('5')}) están en todas. La lidia dominante sube la 4ª (${N('4')} → ${N('#4')}); la frigia dominante baja la 2ª y la 6ª (${N('2')} → ${N('b2')}, ${N('6')} → ${N('b6')}); la pentatónica mayor quita la 4ª y la b7; el blues cambia la 3ª por la b3 y añade la b5.</div>` : null;
   const cuadro = `<div class="pag">${cab('Las escalas de un vistazo', 6)}
     <p class="intro">${INTRO_CQ || `Todas comparadas con la eólica (la menor natural). En turquesa, las notas del acorde: están en todas. En naranja, la nota que cambia; con guion, la que se quita. Interválica: T = tono, S = semitono, T½ = tono y medio.`}</p>
-    <table class="cq"><tr><th></th>${COLS.map((c) => `<th>${c === 'b5*' ? 'b5' : c}</th>`).join('')}<th>Interválica</th><th>Respecto a la ${EX ? EX.refCorto : DOM ? 'mixolidia' : 'eólica'}</th></tr>
-    ${TIPO.escalas.map((e) => `<tr><th class="en">${RAIZ} ${e.nombre}</th>${COLS.map((_, k) => celda(e, k)).join('')}<td class="iv">${intervalica(e)}</td><td class="rs">${resumen(e)}</td></tr>`).join('')}</table>
+    <table class="cq"><tr><th></th>${COLS.map((c) => `<th>${c === 'b5*' ? 'b5' : c}</th>`).join('')}<th>1</th><th>Interválica</th><th>Respecto a la ${EX ? EX.refCorto : DOM ? 'mixolidia' : 'eólica'}</th></tr>
+    ${TIPO.escalas.map((e) => `<tr><th class="en">${RAIZ} ${e.nombre}</th>${COLS.map((_, k) => celda(e, k)).join('')}<td class="ac"><b>${RAIZ}</b><i>1</i></td><td class="iv">${intervalica(e)}</td><td class="rs">${resumen(e)}</td></tr>`).join('')}</table>
     ${NOTAS_CQ || `<div class="nota"><b>¿Qué quiere decir «dórica, ii de ${TONOS_MAYORES[(pcR - 2 + 12) % 12]} mayor»?</b> Que la dórica de ${RAIZ} tiene las mismas notas que la escala de ${TONOS_MAYORES[(pcR - 2 + 12) % 12]} mayor, empezando en ${RAIZ}, su 2º grado; y que en esa tonalidad el ${ACORDE} es el acorde ii. Igual con la eólica (vi de ${TONOS_MAYORES[(pcR - 9 + 12) % 12]} mayor) y la frigia (iii de ${TONOS_MAYORES[(pcR - 4 + 12) % 12]} mayor). En una canción, la tonalidad decide: toca sus notas y el modo sale solo.</div>
     <div class="nota"><b>De un vistazo:</b> las cuatro notas del acorde (${TIPO.formula.map(N).join(' ')}) no cambian nunca. Entre las escalas de siete notas solo se mueve <b>una</b>: la dórica sube la 6ª (${N('b6')} → ${N('6')}) y la frigia baja la 2ª (${N('2')} → ${N('b2')}). La pentatónica se queda con cinco notas y el blues le añade la b5.</div>`}${pie}</div>`;
   const esc = TIPO.escalas;
@@ -539,7 +542,7 @@ module.exports = function paginasDoc(cx) {
   .be p{font-size:18px;margin:4px 0 2px;max-width:1700px}
   .cq{border-collapse:separate;border-spacing:8px;margin-top:10px} .cq th{color:#999;font-weight:400;font-size:20px;text-align:center}
   .cq th.en{text-align:left;color:#fff;font-weight:700;font-size:24px;padding-right:16px;white-space:nowrap}
-  .cq td{width:92px;height:74px;border-radius:10px;text-align:center;background:#1e1e1e;color:#bbb}
+  .cq td{width:84px;height:74px;border-radius:10px;text-align:center;background:#1e1e1e;color:#bbb}
   .cq td b{display:block;font-size:26px} .cq td i{font-style:normal;font-size:15px;color:#888}
   .cq td.ac{background:${C.nota};color:#fff} .cq td.ac i{color:${C.iv}} .cq td.ig{background:#262626;color:#ddd}
   .cq td.cb{background:#1e1e1e;outline:3px solid ${C.guia};color:${C.guia}} .cq td.cb i{color:${C.guia}}

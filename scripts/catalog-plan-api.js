@@ -15,7 +15,7 @@
  * Reanudable: lo hecho se guarda en <plan>.hechos.json; si la cuota se acaba, para y sigue al día siguiente.
  *
  * Uso: node scripts/catalog-plan-api.js --plan <plan.json> [--solo <texto en el stem>] [--max N] [--dry-run]
- *        [--nombre-subida <js: e => nombre del fichero subido>] [--miniatura <js: e => ruta de la miniatura>] [--token …]
+ *        [--ids <json título→id>] [--nombre-subida <js: e => nombre del fichero subido>] [--miniatura <js: e => ruta de la miniatura>] [--token …]
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,6 +49,9 @@ async function main() {
     r.data.items.forEach((it) => { const k = norm(it.snippet.title); if (!porTitulo.has(k)) porTitulo.set(k, it.snippet.resourceId.videoId); });
     t = r.data.nextPageToken; if (!t) break;
   }
+  // --ids <json {título de subida: videoId}>: borradores ANTIGUOS que ya no caben en esas 600 subidas (11-15: los 42 de
+  // la mezcla de pentatónicas, subidos el 10-25, no aparecían). Solo añade; lo reciente sigue mandando.
+  if (a.ids) for (const [tit, id] of Object.entries(JSON.parse(fs.readFileSync(path.resolve(a.ids), 'utf8')))) { const k = norm(tit); if (!porTitulo.has(k)) porTitulo.set(k, id); }
   // Listas del canal.
   const listas = new Map();
   t = undefined;
