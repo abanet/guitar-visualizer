@@ -26,7 +26,7 @@ const SERIES = {
 };
 const LISTA = 'Arpegios sobre el ii-V-i menor';
 const LISTA_URL = '(enlace de la lista)';
-const ORDEN = ['Am', 'Em', 'Bm', 'Fsm', 'Dbm', 'Abm', 'Ebm', 'Bbm', 'Fm', 'Cm', 'Gm', 'Dm'];   // círculo de quintas, como los nombres de archivo
+const ORDEN = ['Am', 'Em', 'Bm', 'Fsm', 'Dbm', 'Abm', 'Ebm', 'Bbm', 'Fm', 'Cm', 'Gm', 'Dm'];   // círculo de quintas (calendario aprobado por Alberto 12-01)
 // Solo las listas por tonalidad menor que ya se usan en otros planes: catalog-plan-api.js CREA las que no existen.
 const CON_LISTA = ['Am', 'Em', 'Bm', 'F#m', 'Cm', 'Gm', 'Dm'];
 const FORMAS = ['C', 'A', 'G', 'E', 'D'];
@@ -47,6 +47,72 @@ function acordes(K) {
   return { ii: { n: `${ii[0]}m7b5`, notas: ii }, V: { n: `${V[0]}7`, notas: V }, I: { n: K, notas: i } };
 }
 
+// Alberto 12-01: "en la descripción me gustaría explicar un poco la progresión y el motivo de que funcione. También el
+// motivo de poner el Am en lugar del Am7". i = triada: la 7ª diatónica de la menor armónica daría Am(maj7) (tensa) y la
+// de Am7 (G) choca con la sensible del V (G#) que se acaba de oír. No se dice que Am7 esté mal: es una elección.
+function porque(l, c, K) {
+  const T0 = K.slice(0, -1), ii = c.ii.n, V = c.V.n, r = c.I.notas[0], r5 = c.I.notas[2], b3 = c.I.notas[1];
+  const [fa2, , b6] = c.ii.notas, [fV, sen, , sp] = c.V.notas;
+  const b7 = sen.endsWith('#') ? sen.slice(0, -1) : sen + 'b';
+  const i7 = `${K}7`, iM = `${K}(maj7)`, i6 = `${K}6`, v = `${fV}m7`;
+  return {
+    es: `🧭 Por qué funciona
+La progresión sale de ${T0} menor armónica y cuenta una historia en tres pasos:
+• ${ii} (ii) prepara. Su b5 (${b6}) es la 6ª menor de la tonalidad y baja medio tono a ${fV}, la raíz del ${V}.
+• ${V} (V) crea la tensión. Su 3ª (${sen}) es la sensible: está a medio tono de ${r} y pide subir a ella. Con ${sp} forma un tritono, el intervalo inestable que empuja a resolver.
+• ${K} (i) es el reposo: ${sen} sube a ${r} y ${sp} baja a ${b3}.
+Además, las raíces van por quintas descendentes (${fa2} → ${fV} → ${r}), el movimiento más fuerte de la armonía tonal. Con la menor natural el V sería ${v}, sin sensible, y la llegada tendría mucha menos fuerza.
+
+❓ ¿Por qué ${K} y no ${i7}?
+Para que el final suene a llegada. La 7ª de ${i7} es ${b7}, justo la nota que el ${V} acaba de alterar a ${sen}: deja el acorde más abierto, con menos sensación de final. Con la 7ª de la menor armónica saldría ${iM}, que tiene su propia tensión. La triada descansa y no te compromete con ningún color: cuando la domines, prueba ${i7}, ${i6} o ${iM} y escucha cómo cambia.`,
+    en: `🧭 Why it works
+The progression comes from ${T0} harmonic minor and tells a story in three steps:
+• ${ii} (ii) prepares. Its b5 (${b6}) is the minor 6th of the key and falls a half step to ${fV}, the root of ${V}.
+• ${V} (V) creates the tension. Its 3rd (${sen}) is the leading tone: it sits a half step below ${r} and wants to rise to it. With ${sp} it forms a tritone, the unstable interval that pushes towards resolution.
+• ${K} (i) is the rest: ${sen} rises to ${r} and ${sp} falls to ${b3}.
+The roots also move in descending fifths (${fa2} → ${fV} → ${r}), the strongest motion in tonal harmony. With the natural minor scale the V would be ${v}, with no leading tone, and the arrival would be much weaker.
+
+❓ Why ${K} and not ${i7}?
+So that the ending sounds like an arrival. The 7th of ${i7} is ${b7}, the very note that ${V} has just raised to ${sen}: it leaves the chord more open and less final. The 7th from the harmonic minor scale would give ${iM}, which has a tension of its own. The triad is at rest and doesn't commit you to any colour: once you have it, try ${i7}, ${i6} or ${iM} and hear how it changes.`,
+    pt: `🧭 Por que funciona
+A progressão vem de ${T0} menor harmônica e conta uma história em três passos:
+• ${ii} (ii) prepara. Sua b5 (${b6}) é a 6ª menor da tonalidade e desce meio tom para ${fV}, a fundamental do ${V}.
+• ${V} (V) cria a tensão. Sua 3ª (${sen}) é a sensível: está meio tom abaixo de ${r} e pede para subir até ela. Com ${sp} forma um trítono, o intervalo instável que empurra para a resolução.
+• ${K} (i) é o repouso: ${sen} sobe para ${r} e ${sp} desce para ${b3}.
+Além disso, as fundamentais caminham por quintas descendentes (${fa2} → ${fV} → ${r}), o movimento mais forte da harmonia tonal. Com a menor natural o V seria ${v}, sem sensível, e a chegada teria muito menos força.
+
+❓ Por que ${K} e não ${i7}?
+Para que o final soe como chegada. A 7ª do ${i7} é ${b7}, justamente a nota que o ${V} acabou de elevar para ${sen}: ela deixa o acorde mais aberto, com menos sensação de final. Com a 7ª da menor harmônica teríamos ${iM}, que tem sua própria tensão. A tríade descansa e não prende você a nenhuma cor: quando dominar, experimente ${i7}, ${i6} ou ${iM} e ouça como muda.`,
+    fr: `🧭 Pourquoi ça fonctionne
+La progression vient de ${T0} mineur harmonique et raconte une histoire en trois étapes :
+• ${ii} (ii) prépare. Sa b5 (${b6}) est la sixte mineure de la tonalité et descend d'un demi-ton vers ${fV}, la fondamentale de ${V}.
+• ${V} (V) crée la tension. Sa tierce (${sen}) est la sensible : un demi-ton sous ${r}, elle demande à y monter. Avec ${sp}, elle forme un triton, l'intervalle instable qui pousse à la résolution.
+• ${K} (i) est le repos : ${sen} monte à ${r} et ${sp} descend à ${b3}.
+De plus, les fondamentales avancent par quintes descendantes (${fa2} → ${fV} → ${r}), le mouvement le plus fort de l'harmonie tonale. Avec la mineure naturelle, le V serait ${v}, sans sensible, et l'arrivée aurait beaucoup moins de force.
+
+❓ Pourquoi ${K} et pas ${i7} ?
+Pour que la fin sonne comme une arrivée. La 7e de ${i7} est ${b7}, précisément la note que ${V} vient de hausser à ${sen} : elle laisse l'accord plus ouvert, moins conclusif. Avec la 7e de la mineure harmonique, on aurait ${iM}, qui a sa propre tension. La triade est au repos et ne t'impose aucune couleur : quand tu la maîtrises, essaie ${i7}, ${i6} ou ${iM} et écoute la différence.`,
+    it: `🧭 Perché funziona
+La progressione nasce da ${T0} minore armonica e racconta una storia in tre passi:
+• ${ii} (ii) prepara. La sua b5 (${b6}) è la sesta minore della tonalità e scende di un semitono a ${fV}, la fondamentale di ${V}.
+• ${V} (V) crea la tensione. La sua terza (${sen}) è la sensibile: sta un semitono sotto ${r} e chiede di salirvi. Con ${sp} forma un tritono, l'intervallo instabile che spinge a risolvere.
+• ${K} (i) è il riposo: ${sen} sale a ${r} e ${sp} scende a ${b3}.
+Inoltre le fondamentali si muovono per quinte discendenti (${fa2} → ${fV} → ${r}), il movimento più forte dell'armonia tonale. Con la minore naturale il V sarebbe ${v}, senza sensibile, e l'arrivo avrebbe molta meno forza.
+
+❓ Perché ${K} e non ${i7}?
+Perché il finale suoni come un arrivo. La 7ª di ${i7} è ${b7}, proprio la nota che ${V} ha appena alzato a ${sen}: lascia l'accordo più aperto, meno conclusivo. Con la 7ª della minore armonica si otterrebbe ${iM}, che ha una sua tensione. La triade riposa e non ti vincola a nessun colore: quando la padroneggi, prova ${i7}, ${i6} o ${iM} e ascolta come cambia.`,
+    de: `🧭 Warum das funktioniert
+Die Akkordfolge stammt aus ${T0} harmonisch Moll und erzählt eine Geschichte in drei Schritten:
+• ${ii} (ii) bereitet vor. Seine b5 (${b6}) ist die kleine Sexte der Tonart und fällt einen Halbton zu ${fV}, dem Grundton von ${V}.
+• ${V} (V) baut Spannung auf. Seine Terz (${sen}) ist der Leitton: Sie liegt einen Halbton unter ${r} und will dorthin. Mit ${sp} bildet sie einen Tritonus, das instabile Intervall, das zur Auflösung drängt.
+• ${K} (i) ist die Ruhe: ${sen} steigt zu ${r}, ${sp} fällt zu ${b3}.
+Außerdem bewegen sich die Grundtöne in fallenden Quinten (${fa2} → ${fV} → ${r}), der stärksten Bewegung der tonalen Harmonik. Mit natürlichem Moll wäre das V ein ${v} ohne Leitton, und die Ankunft wäre viel schwächer.
+
+❓ Warum ${K} und nicht ${i7}?
+Damit der Schluss wie eine Ankunft klingt. Die 7 von ${i7} ist ${b7}, genau der Ton, den ${V} gerade zu ${sen} erhöht hat: Sie lässt den Akkord offener und weniger schlussfähig klingen. Mit der 7 aus harmonisch Moll entstünde ${iM}, das eine eigene Spannung hat. Der Dreiklang ruht und legt dich auf keine Farbe fest: Wenn du ihn beherrschst, probier ${i7}, ${i6} oder ${iM} und hör, was sich ändert.`,
+  }[l];
+}
+
 // Textos por idioma. c = acordes, K = tonalidad, f = forma.
 const T = {
   es: (c, K, f, S) => ({
@@ -64,6 +130,8 @@ El ii-V-i es la cadencia esencial del jazz en modo menor: un acorde semidisminui
 🎸 Las notas
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Consejo: la 7ª del ${c.ii.n} (${c.ii.notas[3]}) baja medio tono a la 3ª del ${c.V.n} (${c.V.notas[1]}), y la 7ª del ${c.V.n} (${c.V.notas[3]}) baja un tono a la b3 del ${c.I.n} (${c.I.notas[1]}). Si llegas a cada cambio por esas notas, la progresión suena sola.
+
+${porque('es', c, K)}
 
 ${S.caps ? `⏱️ Tempos\n${S.caps.join('\n')}\n\n` : ''}🎯 Cómo practicarlo
 1. ${S.caps ? "Empieza en el tempo en el que no te equivoques y quédate ahí hasta que salga limpio." : "Primero toca solo las tónicas de cada acorde; luego el arpegio entero."}
@@ -89,6 +157,8 @@ The ii-V-i is the essential minor-key cadence in jazz: a half-diminished chord, 
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Tip: the 7th of ${c.ii.n} (${c.ii.notas[3]}) goes down a half step to the 3rd of ${c.V.n} (${c.V.notas[1]}), and the 7th of ${c.V.n} (${c.V.notas[3]}) goes down a whole step to the b3 of ${c.I.n} (${c.I.notas[1]}). Land on each change through those notes and the progression plays itself.
 
+${porque('en', c, K)}
+
 ${S.caps ? `⏱️ Tempos\n${S.caps.join('\n')}\n\n` : ''}🎯 How to practise it
 1. ${S.caps ? "Start at the tempo where you make no mistakes and stay there until it's clean." : "First play only the root of each chord; then the whole arpeggio."}
 2. Look for the change through the nearest note of the next arpeggio.
@@ -112,6 +182,8 @@ O ii-V-i é a cadência essencial do jazz em modo menor: um acorde meio-diminuto
 🎸 As notas
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Dica: a 7ª do ${c.ii.n} (${c.ii.notas[3]}) desce meio tom para a 3ª do ${c.V.n} (${c.V.notas[1]}), e a 7ª do ${c.V.n} (${c.V.notas[3]}) desce um tom para a b3 do ${c.I.n} (${c.I.notas[1]}). Se você chegar a cada mudança por essas notas, a progressão soa sozinha.
+
+${porque('pt', c, K)}
 
 ${S.caps ? `⏱️ Tempos\n${S.caps.join('\n')}\n\n` : ''}🎯 Como praticar
 1. ${S.caps ? "Comece no tempo em que você não erra e fique nele até sair limpo." : "Primeiro toque só as tônicas de cada acorde; depois o arpejo inteiro."}
@@ -137,6 +209,8 @@ Le ii-V-i est la cadence essentielle du jazz en mode mineur : un accord demi-dim
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Astuce : la 7e de ${c.ii.n} (${c.ii.notas[3]}) descend d'un demi-ton vers la 3ce de ${c.V.n} (${c.V.notas[1]}), et la 7e de ${c.V.n} (${c.V.notas[3]}) descend d'un ton vers la b3 de ${c.I.n} (${c.I.notas[1]}). Si tu arrives à chaque changement par ces notes, la progression sonne toute seule.
 
+${porque('fr', c, K)}
+
 ${S.caps ? `⏱️ Tempos\n${S.caps.join('\n')}\n\n` : ''}🎯 Comment le travailler
 1. ${S.caps ? "Commence au tempo où tu ne fais pas d'erreur et restes-y jusqu'à ce que ce soit propre." : "Joue d'abord seulement la fondamentale de chaque accord ; puis l'arpège entier."}
 2. Cherche le changement par la note la plus proche de l'arpège suivant.
@@ -160,6 +234,8 @@ Il ii-V-i è la cadenza essenziale del jazz in modo minore: un accordo semidimin
 🎸 Le note
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Consiglio: la 7ª di ${c.ii.n} (${c.ii.notas[3]}) scende di un semitono alla 3ª di ${c.V.n} (${c.V.notas[1]}), e la 7ª di ${c.V.n} (${c.V.notas[3]}) scende di un tono alla b3 di ${c.I.n} (${c.I.notas[1]}). Se arrivi a ogni cambio con queste note, la progressione suona da sola.
+
+${porque('it', c, K)}
 
 ${S.caps ? `⏱️ Tempi\n${S.caps.join('\n')}\n\n` : ''}🎯 Come esercitarti
 1. ${S.caps ? "Comincia dal tempo in cui non sbagli e restaci finché non viene pulito." : "Prima suona solo la tonica di ogni accordo; poi l'arpeggio intero."}
@@ -185,6 +261,8 @@ Das ii-V-i ist die zentrale Moll-Kadenz im Jazz: ein halbverminderter Akkord, ei
 ${c.ii.n} = ${c.ii.notas.join(' ')} · ${c.V.n} = ${c.V.notas.join(' ')} · ${c.I.n} = ${c.I.notas.join(' ')}
 Tipp: Die 7 von ${c.ii.n} (${c.ii.notas[3]}) geht einen Halbton abwärts zur Terz von ${c.V.n} (${c.V.notas[1]}), und die 7 von ${c.V.n} (${c.V.notas[3]}) geht einen Ganzton abwärts zur kleinen Terz (b3) von ${c.I.n} (${c.I.notas[1]}). Wenn du jeden Wechsel über diese Töne erreichst, spielt sich die Akkordfolge fast von selbst.
 
+${porque('de', c, K)}
+
 ${S.caps ? `⏱️ Tempi\n${S.caps.join('\n')}\n\n` : ''}🎯 So übst du es
 1. ${S.caps ? "Fang bei dem Tempo an, in dem du keine Fehler machst, und bleib dort, bis es sauber klingt." : "Spiel zuerst nur den Grundton jedes Akkords, dann das ganze Arpeggio."}
 2. Such den Wechsel über den nächstgelegenen Ton des folgenden Arpeggios.
@@ -195,7 +273,8 @@ ${S.caps ? `⏱️ Tempi\n${S.caps.join('\n')}\n\n` : ''}🎯 So übst du es
 #gitarre #arpeggien #jazz #iiVI #CAGED #gitarrenübungen` }),
 };
 
-// Calendario PROPUESTO 12-01 (sin aprobar): una tonalidad al día, 16:00 UTC, feed solo en el progresivo Forma C.
+// Calendario APROBADO por Alberto 12-01 (--desde 2026-12-03): progresivos 3→14 dic y fijos 15→26, una tonalidad al día,
+// 16:00 UTC, feed solo en el progresivo Forma C.
 const desde = a.desde || null, hora = a.hora || '16:00', cada = Number(a.cada || 1);
 function entrada(serie, k, f, dia) {
   const S = { ...SERIES[serie], caps: serie === 'progresivo' ? CAPS : null };
@@ -204,7 +283,7 @@ function entrada(serie, k, f, dia) {
   const stem = S.stem(k, f);
   // Dbm (Alberto 12-01: "los dejamos así"): el vídeo rotula "A" la b5 del Ebm7b5; el texto lo aclara para que cuadren.
   const NOTA = { es: 'en el vídeo, A', en: 'shown as A in the video', pt: 'no vídeo, A', fr: 'dans la vidéo, A', it: 'nel video, A', de: 'im Video A' };
-  if (K === 'Dbm') for (const [l, x] of Object.entries({ es, ...localizations })) x.description = x.description.replace('Gb Bbb Db', `Gb Bbb (${NOTA[l]}) Db`);
+  if (K === 'Dbm') for (const [l, x] of Object.entries({ es, ...localizations })) x.description = x.description.replace('Gb Bbb Db', `Gb Bbb (${NOTA[l]}) Db`).replace('(Bbb)', `(Bbb, ${NOTA[l]})`);
   let publishAtUTC = null;
   if (desde) { const d = new Date(`${desde}T${hora}:00Z`); d.setUTCDate(d.getUTCDate() + dia * cada); publishAtUTC = d.toISOString(); }
   const tags = ['guitarra', 'arpegios', 'ii-V-i menor', 'ii V i', 'acorde semidisminuido', 'jazz', `${c.ii.n} ${c.V.n} ${c.I.n}`, `arpegio de ${c.ii.n}`, `arpegio de ${c.V.n}`,
@@ -216,7 +295,7 @@ function entrada(serie, k, f, dia) {
 }
 
 const plan = [];
-ORDEN.forEach((k, dia) => (a['solo-progresivo'] ? ['progresivo'] : ['progresivo', 'fijo']).forEach((serie) => FORMAS.forEach((f) => plan.push(entrada(serie, k, f, dia)))));
+ORDEN.forEach((k, dia) => (a['solo-progresivo'] ? ['progresivo'] : ['progresivo', 'fijo']).forEach((serie) => FORMAS.forEach((f) => plan.push(entrada(serie, k, f, dia + (serie === 'fijo' ? ORDEN.length : 0))))));
 let mal = 0;
 for (const p of plan) {
   for (const t of [p.title, ...Object.values(p.localizations).map((x) => x.title)]) if (t.length > 100) { console.error('título largo', t.length, t); mal++; }

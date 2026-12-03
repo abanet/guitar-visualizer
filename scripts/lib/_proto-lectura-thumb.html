@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!--
+  Miniatura de "Lectura rítmica" (TodoRitmos, 12-03). Diseño aprobado por Alberto (12-03, propuesta3 de ChatGPT):
+  fondo crema, sello rojo LECTURA RÍTMICA, ritmo grande en negro y el título del ejercicio como protagonista; el nivel,
+  etiqueta pequeña abajo a la derecha. La plantilla (sin ritmo ni título) la hace ChatGPT, una por nivel; aquí se dibuja
+  encima el ritmo REAL del ejercicio con VexFlow (no nos fiamos de que ChatGPT acierte las figuras) y se estampa el título.
+  Sin número de ejercicio (decisión de Alberto 11-17: el orden lo da la lista y así se pueden intercalar ejercicios).
+  window.render(D) con D = { bg (url de la plantilla), title, ts: [n, d], bars: [[{ d, r?, tie?, acc? }]] } (1 o 2 compases).
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1672px; height: 941px; overflow: hidden; }
+  #bg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #score { position: absolute; left: 0; top: 0; }
+  #title { position: absolute; left: 40px; right: 40px; top: 585px; height: 220px; display: flex; align-items: center; justify-content: center;
+    font-family: 'Avenir Next', 'Helvetica Neue', Arial, sans-serif; font-weight: 700; color: #151515; white-space: nowrap; letter-spacing: -1px; }
+</style></head>
+<body>
+<img id="bg"><div id="score"></div><div id="title"></div>
+<script>
+document.write(`<script src="${new URLSearchParams(location.search).get('vf')}"><\/script>`);
+</script>
+<script>
+let fontsReady = null;
+async function render(D) {
+  const VF = VexFlow;
+  if (!fontsReady) fontsReady = (async () => { await VF.loadFonts?.('Bravura', 'Academico'); VF.setFonts?.('Bravura', 'Academico'); })();
+  await fontsReady;
+  const bg = document.getElementById('bg');
+  await new Promise(r => { bg.onload = r; bg.src = D.bg; });
+  // Título: lo más grande posible sin salirse (como en la propuesta, ~150 px con 20 letras).
+  const t = document.getElementById('title'); t.textContent = D.title;
+  let fs = 170; t.style.fontSize = fs + 'px';
+  while (t.scrollWidth > t.clientWidth && fs > 70) { fs -= 4; t.style.fontSize = fs + 'px'; }
+  // Ritmo: un compás en una sola línea, grande, con clave de percusión, compás y barras de repetición (como la propuesta).
+  const host = document.getElementById('score'); host.innerHTML = '';
+  const SC = 4.6, X0 = 80, X1 = 1600, Y = 190;   // como la propuesta: figuras gruesas, de ~80 px de cabeza
+  const r = new VF.Renderer(host, VF.Renderer.Backends.SVG); r.resize(1672, 941);
+  const ctx = r.getContext(); ctx.scale(SC, SC); ctx.setFillStyle('#111'); ctx.setStrokeStyle('#111');
+  // Uno o dos compases (D.bars): con 2/4 y 3/4 uno solo quedaba casi vacío (12-03), así que van dos seguidos.
+  const W = (X1 - X0) / SC, nb = D.bars.length; let x = X0 / SC; const all = [];
+  D.bars.forEach((bar, b) => {
+    const st = new VF.Stave(x, Y / SC, W / nb + (b === 0 && nb > 1 ? 8 : 0));
+    st.setConfigForLines([0, 1, 2, 3, 4].map(l => ({ visible: l === 2 })));
+    if (b === 0) st.addTimeSignature(D.ts.join('/'));
+    st.setBegBarType(b === 0 ? VF.Barline.type.SINGLE : VF.Barline.type.NONE);
+    st.setEndBarType(b === nb - 1 ? VF.Barline.type.END : VF.Barline.type.SINGLE);   // con barra de repetición el 4/4 quedaba delante de la barra
+    st.setContext(ctx).draw(); x += st.getWidth();
+    const notes = bar.map(n => {
+      const dot = n.d.endsWith('d'), base = dot ? n.d.slice(0, -1) : n.d;
+      const sn = new VF.StaveNote({ keys: ['b/4'], duration: base + (n.r ? 'r' : ''), dots: dot ? 1 : 0, clef: 'percussion', autoStem: false, stemDirection: 1 });
+      if (dot) VF.Dot.buildAndAttach([sn], { all: true });
+      if (n.acc && !n.r) sn.addModifier(new VF.Articulation('a>').setPosition(VF.Modifier.Position.ABOVE), 0);
+      sn.setStyle({ fillStyle: '#111', strokeStyle: '#111' }); sn.__n = n;
+      return sn;
+    });
+    const voice = new VF.Voice({ numBeats: D.ts[0], beatValue: D.ts[1] }).setStrict(false).addTickables(notes);
+    const beams = VF.Beam.generateBeams(notes, { groups: [new VF.Fraction(1, 4)], beamRests: false, maintainStemDirections: true });
+    new VF.Formatter({ softmaxFactor: 4 }).joinVoices([voice]).format([voice], st.getWidth() - (st.getNoteStartX() - st.getX()) - 20);
+    voice.draw(ctx, st);
+    beams.forEach(bm => { bm.setStyle({ fillStyle: '#111', strokeStyle: '#111' }); bm.setContext(ctx).draw(); });
+    all.push(...notes);
+  });
+  // Ligaduras gruesas, como en el vídeo (11-11: la de VexFlow sale fina).
+  all.forEach((n, k) => { const m = all[k + 1]; if (!n.__n.tie || !m) return;
+    const x1 = n.getAbsoluteX() + 4, x2 = m.getAbsoluteX() + 6, y = n.getYs()[0] + 7, prof = Math.max(10, Math.min(16, (x2 - x1) / 3)), mx = (x1 + x2) / 2;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.quadraticCurveTo(mx, y + prof * 2, x2, y); ctx.quadraticCurveTo(mx, y + prof * 2 - 6, x1, y); ctx.closePath(); ctx.fill(); });
+}
+</script>
+</body></html>

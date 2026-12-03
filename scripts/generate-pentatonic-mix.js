@@ -64,7 +64,7 @@ const PLAN_PLAIN = ['ton', 'full', 'full', 'full', 'full', 'full', 'full', 'free
 // sobran, pairs = cada una con la vecina con la que forma semitono (12 = la tónica de arriba).
 const MODES = {
   mezcla:         { file: 'MezclaPentatonicas', title: 'Mezcla de pentatónicas', may: 'pentatónica mayor', men: 'pentatónica menor', sub: t => `${t} mayor + ${t} menor` },
-  'mezcla-blues': { file: 'MezclaEscalasDeBlues', title: 'Mezcla de escalas de blues', may: 'mayor de blues', men: 'menor de blues', blue: true, sub: t => `${t} mayor de blues + ${t} menor de blues` },
+  'mezcla-blues': { file: 'MezclaEscalasDeBlues', title: 'Combina escalas de blues', may: 'mayor de blues', men: 'menor de blues', blue: true, sub: t => `${t} mayor de blues + ${t} menor de blues` },
   'blues-menor':  { file: 'EscalaMenorDeBlues', title: 'Escala menor de blues', one: 'men', blue: true, penta: 'pentatónica menor', full: 'menor de blues', bn: 'b5', sub: t => `${t} menor de blues` },
   'blues-mayor':  { file: 'EscalaMayorDeBlues', title: 'Escala mayor de blues', one: 'may', blue: true, penta: 'pentatónica mayor', full: 'mayor de blues', bn: '3m', sub: t => `${t} mayor de blues` },
   'penta-menor':  { file: 'PentatonicaMenor', title: 'Pentatónica menor', one: 'men', plain: true, penta: 'pentatónica menor', ivs: '1 · 3m · 4 · 5 · 7m', parent: 'escala menor natural', scale: [0, 2, 3, 5, 7, 8, 10], out: [2, 8], pairs: [[2, 3], [8, 7]], sub: t => `${t} pentatónica menor` },
@@ -206,14 +206,17 @@ function outNotes(box, pcs) {
     men: [`Toda la vuelta con la ${b2('men', M.men)}`, 'Suena a blues: es la de siempre'],
     com: [`Comparten ${comTxt}`, 'Misma zona del mástil, dos colores'],
     sw: ['Para empezar: ' + ['may', 'men'].map(rule).filter(Boolean).join(' &nbsp;·&nbsp; '), 'En casa suena mayor; al salir de casa, menor'],
-    free: ['Improvisa mezclando las dos', 'Tú decides cuándo suena mayor y cuándo menor'],
+    free: [`Improvisa ${M.blue ? 'combinando' : 'mezclando'} las dos`, 'Tú decides cuándo suena mayor y cuándo menor'],
   };
   const NOW = M.plain ? { ton: 'TÓNICAS', full: 'PENTATÓNICA', free: 'PENTATÓNICA' } : M.one ? { pen: 'PENTATÓNICA', blue: 'BLUE NOTE', full: 'ESCALA DE BLUES', free: 'ESCALA DE BLUES' } : null;
   const legend = M.plain
     ? [['com', 'Tónica'], [M.one, M.penta[0].toUpperCase() + M.penta.slice(1)], ['out', `Resto de la ${M.parent}`]]
     : M.one
     ? [['com', 'Tónica'], [M.one, M.penta[0].toUpperCase() + M.penta.slice(1)], ['blue', `Blue note (${M.bn})`]]
-    : [['com', 'Tónica'], ['common', 'Comunes a las dos (1 y 5): aro blanco'], ['may', `Solo mayor (2M · 3M · 6M)`], ['men', 'Solo menor (3m · 4 · 7m)'], ...(M.blue ? [['blue', 'Blue note (b5 · 3m)']] : [])];
+    // Mezcla de ESCALAS DE BLUES (corregido 12-01): las comunes son tres, 1, 3m y 5 (la 3m es la blue note de la mayor y nota propia
+    // de la menor). La leyenda decía "1 y 5" y "Solo menor (3m…)", y contradecía a la vuelta 3. Naranja pasa a "Menor".
+    // 12-03 (Alberto): la 3m salía en tres entradas (comunes, menor, blue note); cada color nombra ya solo lo suyo → "Menor (4 · 7m)".
+    : [['com', 'Tónica'], ['common', `Comunes a las dos (${M.blue ? '1, 3m y 5' : '1 y 5'}): aro blanco`], ['may', `${M.blue ? 'Mayor' : 'Solo mayor'} (2M · 3M · 6M)`], ['men', M.blue ? 'Menor (4 · 7m)' : 'Solo menor (3m · 4 · 7m)'], ...(M.blue ? [['blue', 'Blue note (b5 · 3m)']] : [])];
   const isCommon = n => n.in.may && n.in.men;
   // Pentatónica sola: la fórmula sobre los siete grados de la escala de la que sale (st: estado de cada grado)
   // y, en vez de vueltas, las partes del vídeo.
@@ -323,7 +326,7 @@ function outNotes(box, pcs) {
       // la 5ª es de las dos escalas: toma el color de la que suena en ese compás y, si valen las dos, va partida
       // Mezcla de blues: la 3m es la blue note de la mayor de blues → violeta mientras suena la mayor, como la b5 en la
       // menor (Alberto, 10-15: le despistaba que la blue note fuese naranja en la mayor y violeta en la menor).
-      notes: NOTES.map(n => ({ string: n.string, fret: n.fret, label: n.label, iv: n.ivLabel, kind: n.kind === 'fif' ? (w.zone === 'in' ? plan[0] : cur === 'may' || cur === 'men' ? cur : 'split') : M.blue && !M.one && n.iv === 3 && (w.zone === 'in' ? plan[0] : cur) === 'may' ? 'blue' : n.kind, state: state(n), common: !M.one && (n.iv === 0 || n.iv === 7),
+      notes: NOTES.map(n => ({ string: n.string, fret: n.fret, label: n.label, iv: n.ivLabel, kind: n.kind === 'fif' ? (w.zone === 'in' ? plan[0] : cur === 'may' || cur === 'men' ? cur : 'split') : M.blue && !M.one && n.iv === 3 && (w.zone === 'in' ? plan[0] : cur) === 'may' ? 'blue' : n.kind, state: state(n), common: !M.one && (n.iv === 0 || n.iv === 7 || (M.blue && n.iv === 3)),
         ...(M.one && w.zone === 'lap' && phase === 'blue' && n.kind === 'blue' && state(n) === 'on' ? { pulse: 1 } : {}) })),
       legend,
     };
