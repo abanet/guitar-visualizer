@@ -53,6 +53,12 @@ function parseArgs(argv) {
   // P.sostenidos: todo con sostenidos (cromática a octavas, 11-05: la partitura de Alberto va con C# D# F# G# A#).
   const NAMES = P.flats ? NAMES_FLAT : P.sostenidos ? ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] : NAMES_STD, ROOT_PC = P.rootPc === undefined ? 9 : P.rootPc;
   let tempos = String(args.tempos || '80,90').split(',').map(Number).filter(x => x > 0);
+  // P.plan (12-03, Spider progresivo): la lista de tempos viene en los datos, con una versión del ejercicio por tempo
+  // (P.vueltas), su rótulo (P.capVueltas) y su página de tablatura (P.paginas). --tramos 0,6,16 elige solo esos tempos
+  // (clips de prueba). Sin P.plan, todo como siempre.
+  if (P.plan) { const sel = args.tramos ? String(args.tramos).split(',').map(Number) : P.plan.map((_, i) => i);
+    P.planSel = sel.map(i => P.plan[i]); tempos = P.planSel.map(t => t.bpm); P.vueltas = sel.map(i => P.vueltas[i]);
+    if (P.capVueltas) P.capVueltas = sel.map(i => P.capVueltas[i]); if (P.paginas) P.paginas = sel.map(i => P.paginas[i]); }
   const backingDir = path.resolve(String(args.backing || '~/guitar-visualizer-assets/FrasesAm/biblioteca').replace(/^~/, os.homedir()));
   const outDir = path.resolve(String(args.out || '~/Downloads/Bendings-prueba/demos').replace(/^~/, os.homedir()));
   fs.mkdirSync(outDir, { recursive: true });
@@ -145,7 +151,12 @@ function parseArgs(argv) {
     const sig = RECORRIDO && VARS[lap + 1] ? new Set(VARS[lap + 1].items.filter(it => !it.r).map(key).filter(k2 => st.get(k2) !== 'pend')) : null;
     items.forEach((it, i) => {
       if (P.proximas) { const p0 = proxState(i); st.clear(); p0.forEach((v, k2) => st.set(k2, v)); }
-      const metroAt = x => ({ bpm, beat: Math.floor(it.at + x + EPS) % 4 }), caption = it.cap || (P.seguido ? (P.capVueltas ? P.capVueltas[vActual] : P.cambioMitad && lap >= MID ? P.capCambio || '' : '') : mute ? 'TU TURNO' : 'ESCUCHA');   // it.cap (11-09): aviso propio de la nota ("DÍA 7" en las 24 digitaciones del Spider)
+      // P.avisoTempo (12-03, Spider progresivo, sin parada): último compás del tempo → sube/en (cuenta atrás del cambio);
+      // primer compás del tempo nuevo → nuevo (bpm resaltados). Sin P.avisoTempo, el metrónomo de siempre.
+      const metroAt = x => { const at = it.at + x, m = { bpm, beat: Math.floor(at + EPS) % 4 };
+        if (P.avisoTempo && tempos[lap + 1] && at >= seqBeats - 4 - EPS) { m.sube = tempos[lap + 1]; m.en = Math.max(1, Math.ceil(seqBeats - at - EPS)); }
+        if (P.avisoTempo && lap > 0 && at < 4 - EPS) m.nuevo = true;
+        return m; }, caption = it.cap || (P.seguido ? (P.capVueltas ? P.capVueltas[vActual] : P.cambioMitad && lap >= MID ? P.capCambio || '' : '') : mute ? 'TU TURNO' : 'ESCUCHA');   // it.cap (11-09): aviso propio de la nota ("DÍA 7" en las 24 digitaciones del Spider)
       if (it.r) { const n = Math.max(1, Math.round(it.d / 0.5)); for (let k = 0; k < n; k++) steps.push({ beat: it.at + k * it.d / n, state: new Map(st), dur: b * it.d / n, caption, metro: metroAt(k * it.d / n), lap, cur: i, bend: {} }); return; }
       const keys = [it, ...(it.also || [])].map(key), n = Math.max(1, Math.round(it.bend ? it.d * 24 : it.d / 0.5)), slice = it.d / n, bd = it.bend ? bendOf(it, b) : null;
       const f = fq(OPEN_MIDI[it.s] + it.f), fT = f * Math.pow(2, (it.bend || 0) / 12);
@@ -186,7 +197,9 @@ function parseArgs(argv) {
     const b = 60 / bpm, gap = lapBeats - seqBeats;
     // P.seguido: una sola vuelta por tempo y sonando (ejercicio técnico, sin "escucha / tu turno").
     // P.compasEntreVueltas (11-05): antes de cada subida, un compás sin notas ya al tempo nuevo, con la cuenta atrás.
-    if (li && P.compasEntreVueltas) for (let k = 0; k < 4; k++) steps.push({ state: pendState(), dur: b, caption: '', metro: { bpm, beat: k, cuenta: 4 - k }, lap: li, cur: -1, bend: {} });
+    // P.avisoTempo (12-03, Spider progresivo): ese compás lleva el rótulo "▲ SUBE A N BPM" (y la figura si cambia).
+    const capV = P.capVueltas ? P.capVueltas[vActual] : '', capAnt = P.capVueltas && li ? P.capVueltas[(li - 1) % VARS.length] : capV;
+    if (li && P.compasEntreVueltas) for (let k = 0; k < 4; k++) steps.push({ state: pendState(), dur: b, caption: P.avisoTempo ? capV : '', rotulo: P.avisoTempo ? `▲ SUBE A ${bpm} BPM${capV !== capAnt ? ' · AHORA EN ' + capV : ''}` : undefined, metro: { bpm, beat: k, cuenta: 4 - k }, lap: li, cur: -1, bend: {} });
     // P.cambioMitad (11-11, Alberto: "a mitad del ejercicio se podría invertir el ciclo para hacerlo en dirección
     // contraria… pero habría que avisarlo de forma clara"): la segunda mitad de los tempos usa P.vueltas[1] (el mismo
     // recorrido en sentido contrario). Antes, un compás sin notas con cuenta atrás y el rótulo P.avisoCambio; durante
@@ -214,11 +227,17 @@ function parseArgs(argv) {
   // quedan en la última página y la cuenta inicial en la primera.
   // pos (11-05, Alberto: "en la notación se tiene que ver cómo corre el tiempo siempre", también en los silencios): pulso
   // en curso, para la línea de tiempo de la tablatura. Solo con P.cabezal, para no cambiar los vídeos ya hechos.
-  const tabOf = (cur, beat) => { const tab = { beats: lapBeats, items: TAB, cur, rowLabel: P.rowLabel, pos: P.cabezal ? beat : undefined }; if (!P.pagina) return tab;
+  const tabOf = (cur, beat) => { const tab = { beats: lapBeats, items: TAB, cur, rowLabel: P.rowLabel, pos: P.cabezal ? beat : undefined }, PAG = P.paginas ? P.paginas[vActual] : P.pagina; if (!PAG) return tab;
     const at = beat !== undefined ? Math.min(beat, lapBeats - EPS) : cur < 0 ? 0 : cur < items.length ? items[cur].at : seqBeats - EPS;
-    const from = Math.floor(at / P.pagina + EPS) * P.pagina;
-    return { ...tab, beats: P.pagina, from, pos: tab.pos === undefined ? undefined : tab.pos - from }; };
+    const from = Math.floor(at / PAG + EPS) * PAG;
+    return { ...tab, beats: PAG, from, pos: tab.pos === undefined ? undefined : tab.pos - from }; };
   const cache = new Map(); let nPng = 0;
+  // Dedo de cada nota en la posición p de la vuelta en curso (P.plan).
+  const GRUPOS = new Map(), gruposDe = its => { if (GRUPOS.has(its)) return GRUPOS.get(its); const m = new Map();
+    its.forEach((it, i) => { if (it.r) return; const g = Math.floor(it.at + EPS); if (!m.has(g)) m.set(g, { first: i, last: i, keys: [], pos: it.pos });
+      const x = m.get(g); x.last = i; [it, ...(it.also || [])].forEach(o => { const k = key(o); if (!x.keys.includes(k)) x.keys.push(k); }); });
+    const r = [...m.values()]; GRUPOS.set(its, r); return r; };   // P.triadas: grupos de notas por pulso
+  const dedosPos = (p) => { const m = {}; items.forEach(it => { if (!it.r && it.pos === p) [it, ...(it.also || [])].forEach(o => { if (m[key(o)] === undefined) m[key(o)] = o.fg; }); }); return m; };   // also (12-03, sweep): las dobles cuerdas también se ven
   for (const s of steps) {
     usaVuelta(s.v || 0);   // la tablatura y la nota en curso son las de la versión de esa vuelta
     // sinSubtitulo (11-05): sin subtítulo, para dar aire arriba.
@@ -237,11 +256,47 @@ function parseArgs(argv) {
     let posAct;
     if (P.porPosicion) { for (let i = Math.min(s.cur >= 0 ? s.cur : 0, items.length - 1); i >= 0 && posAct === undefined; i--) posAct = items[i] && items[i].pos; if (posAct === undefined) posAct = (items.find(it => it.pos !== undefined) || {}).pos; }
     const data = { strip: tira, neckTop: P.tiraCromatica ? 258 : undefined, tabY: P.tiraCromatica ? 648 : undefined, crece: !!P.crece, maxFretW: P.maxFretW, marks: s.marks, title: P.title || 'Vocabulario pentatónico · La menor', subtitle: P.sinSubtitulo ? '' : (args.num ? `${P.etiquetaNum || 'Frase'} ${args.num} · ` : '') + P.name, caption: s.caption, rotulo: s.rotulo, metro: s.metro,
-      ladder: s.lap === undefined || RECORRIDO ? undefined : { tempos, cur: s.lap }, fretMin, fretMax, badges: true, tab: tabOf(s.cur, s.beat),
+      ladder: s.lap === undefined || RECORRIDO ? undefined : { tempos, cur: s.lap, ...(P.plan && P.capVueltas ? { grupos: P.capVueltas, sub: P.planSel.map(t => String(+(t.bpm / 60 * t.npb).toFixed(1)).replace('.', ',').replace(/,0$/, '')) } : {}) }, fretMin, fretMax, badges: true, tab: tabOf(s.cur, s.beat),
       // P.porPosicion (11-09, recorrido del Spider): solo se ven las notas de la posición que se toca (it.pos … it.pos+3)
       // y el dedo sale de esa posición; sin ello, todas las notas con su primer dedo, como siempre.
-      notes: (posAct === undefined ? N : N.filter(n => n.f >= posAct && n.f <= posAct + 3)).map(n => ({ string: n.s, fret: n.f, label: n.label, isRoot: n.isRoot, nat: !!P.naturales && [0, 2, 4, 5, 7, 9, 11].includes(n.midi % 12), iv: dedoTramo ? dedoTramo[key(n)] : posAct === undefined ? (VARS.length > 1 ? VARS[vActual].finger[key(n)] : fingerOf[key(n)]) : n.f - posAct + 1, state: dedoTramo && dedoTramo[key(n)] === undefined && ['pend', 'active'].includes(s.state.get(key(n))) ? 'ghost' : s.state.get(key(n)), bend: s.bend[key(n)], mx: !!(s.mx && s.mx.includes(key(n))), vib: s.vibKey === key(n),
+      // P.plan (12-03): las notas y los dedos de la posición en curso salen de la propia vuelta (en la diagonal o con los
+      // dedos abiertos la posición ocupa más de 4 trastes y el dedo no es traste − posición + 1).
+      notes: (posAct === undefined ? N : P.plan ? N.filter(n => dedosPos(posAct)[key(n)] !== undefined) : N.filter(n => n.f >= posAct && n.f <= posAct + 3)).map(n => ({ string: n.s, fret: n.f, label: n.label, isRoot: P.raizPorPos && posAct !== undefined ? n.midi % 12 === P.raizPorPos[posAct] : n.isRoot, nat: !!P.naturales && [0, 2, 4, 5, 7, 9, 11].includes(n.midi % 12), iv: dedoTramo ? dedoTramo[key(n)] : posAct === undefined ? (VARS.length > 1 ? VARS[vActual].finger[key(n)] : fingerOf[key(n)]) : P.plan ? dedosPos(posAct)[key(n)] : n.f - posAct + 1, state: dedoTramo && dedoTramo[key(n)] === undefined && ['pend', 'active'].includes(s.state.get(key(n))) ? 'ghost' : s.state.get(key(n)), bend: s.bend[key(n)], mx: !!(s.mx && s.mx.includes(key(n))), vib: s.vibKey === key(n),
         lig: s.lig && s.lig.key === key(n) ? s.lig : undefined, slide: s.slide && s.slide.key === key(n) ? s.slide : undefined })) };
+    // P.soloDedo (12-03, Spider): dentro del círculo, el número del dedo en vez del nombre de la nota (lo que importa en
+    // el Spider es el dedo), sin la plaquita aparte. P.captionChico: letrero de arriba más pequeño ("SEMICORCHEAS").
+    // P.flechaDesplaza (12-03, Alberto): flecha encima del mástil hacia donde se corre la posición; discreta siempre (quien
+    // entra por un capítulo ve el sentido) y grande, naranja y con texto en la posición donde cambia el sentido.
+    if (P.flechaDesplaza && posAct !== undefined) { let itF; for (let i = Math.min(s.cur >= 0 ? s.cur : 0, items.length - 1); i >= 0 && !itF; i--) if (items[i] && items[i].mueve) itF = items[i]; itF = itF || items.find(it => it.mueve);
+      const fr = data.notes.map(n => n.fret);
+      if (itF) data.flecha = { f: posAct, f0: Math.min(...fr), f1: Math.max(...fr), dir: itF.mueve, giro: !!itF.giro }; }
+    if (P.soloDedo) { data.notes.forEach(n => { n.label = n.iv ? String(n.iv) : ''; n.iv = undefined; }); data.badges = false; }
+    if (P.captionChico) data.captionChico = true;
+    // P.pautas (12-03, Spider): una pauta de cuerpo por tempo, en rueda, en una línea bajo los números de los trastes.
+    if (P.pautas) data.pauta = P.pautas[Math.max(0, s.lap || 0) % P.pautas.length]; if (P.pautaY) data.pautaY = P.pautaY;
+    // P.tiraAcordes (12-03, sweep, Alberto: "destacar el arpegio que se está usando"): tira arriba con los arpegios del
+    // ejercicio ({ label, sub, pos }); se enciende el de la posición en curso (it.pos). Baja el mástil y la tablatura,
+    // como la tira cromática.
+    // P.raizPorPos (12-03, sweep, Alberto: "no se está mostrando la tónica en rojo de forma adecuada"): la tónica roja es
+    // la de cada arpegio (A en Am, G en G, F en F, E en E), no la de la tonalidad.
+    // P.triadas (12-03, sweep; 2ª versión, Alberto: "que se vea lo que está sonando y lo siguiente únicamente"): cada
+    // pulso es un grupo (un tresillo = una triada; una negra, una nota). En el mástil solo están el grupo que suena,
+    // coloreado entero desde su primera nota, y el siguiente en fantasma; al entrar el siguiente, el anterior
+    // desaparece. Su forma: dorada la que suena, discontinua la que viene. Fuera de las notas (cuenta, respiro), el
+    // primer grupo en fantasma.
+    if (P.triadas) { const G = gruposDe(items), ic = s.cur >= 0 && s.cur < items.length && !items[s.cur].r ? s.cur : -1;
+      const gi = ic < 0 ? -1 : G.findIndex(g => ic >= g.first && ic <= g.last), cur = G[gi], nxt = ic < 0 ? (s.cur < items.length ? G[0] : undefined) : G[gi + 1];
+      const prev = new Map(data.notes.map(nt => [nt.string + ':' + nt.fret, nt])), raiz = g => (P.raizPorPos ? P.raizPorPos[g.pos] : ROOT_PC), out = new Map();
+      const nota = (k, g, st) => { const nn = notes.get(k), b = prev.get(k) || { string: nn.s, fret: nn.f, label: nn.label };
+        return { ...b, isRoot: nn.midi % 12 === raiz(g), state: st, ...(P.intervalos ? { iv: { 0: '1', 3: 'b3', 4: '3', 7: '5' }[(nn.midi - raiz(g) + 120) % 12] } : {}), ...(st === 'ghost' ? { bend: undefined, vib: false, lig: undefined, slide: undefined } : {}) }; };
+      if (nxt) nxt.keys.forEach(k => out.set(k, nota(k, nxt, 'ghost')));
+      if (cur) cur.keys.forEach(k => out.set(k, nota(k, cur, s.state.get(k) === 'flash' ? 'flash' : 'active')));
+      data.notes = [...out.values()];
+      const forma = (g, st) => (g && new Set(g.keys).size > 1 ? [{ pts: g.keys.map(k => k.split(':').map(Number)), st, txt: [...new Set(g.keys.map(k => notes.get(k).label))].join(' · ') }] : []);
+      data.triadas = P.sinFormas ? undefined : P.triadasSobrias ? forma(cur, 'cur') : [...forma(nxt, 'pend'), ...forma(cur, 'cur')]; data.triadasSobrias = !!P.triadasSobrias; }
+    // P.intervalos (12-03, sweep, Alberto: "los triángulos y elipses sobran… el circulito con el intervalo en las triadas (en
+    // las notas de paso no)"): plaquita con 1 / b3 / 3 / 5 respecto al acorde de su grupo; las notas de paso, sin plaquita.   // sobrias (Alberto: "demasiado exagerado"): solo un trazo fino de la que suena
+    if (P.tiraAcordes) { data.strip = { top: 146, items: P.tiraAcordes, on: [P.tiraAcordes.findIndex(a => a.pos === posAct)] }; data.neckTop = 256; data.tabY = 648; data.strGap = 53; }   // cuerdas algo más juntas: cabe la pauta entre los trastes y la tablatura
     const sig = JSON.stringify(data);
     if (!cache.has(sig)) {
       await page.evaluate(d => render(d), data);

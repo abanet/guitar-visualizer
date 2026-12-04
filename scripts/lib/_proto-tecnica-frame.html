@@ -63,15 +63,25 @@ function render(D) {
 document.getElementById('title').textContent = D.title;
 document.getElementById('subtitle').textContent = D.subtitle;
 document.getElementById('caption').textContent = D.caption || '';
+document.getElementById('caption').style.font = D.captionChico ? '700 20px Arial' : '';   // 12-03: letrero largo sin pisar el título
 document.getElementById('rotulo').textContent = D.rotulo || '';
 document.getElementById('big').textContent = D.big || '';
-document.getElementById('metro').innerHTML = !D.metro ? '' : `<span class="bpm">${D.metro.bpm}<small>bpm</small></span><span class="dots">`
+document.getElementById('metro').innerHTML = !D.metro ? '' : `<span class="bpm"${D.metro.nuevo ? ' style="color:#ff5252;text-shadow:0 0 18px rgba(255,82,82,.8)"' : ''}>${D.metro.bpm}<small>bpm</small></span><span class="dots">`
   + [0, 1, 2, 3].map(i => `<span class="dot${i === D.metro.beat ? ' on' + (i === 0 ? ' one' : '') : ''}"></span>`).join('') + '</span>'
   + (D.metro.next ? `<span class="next">siguiente vuelta: ${D.metro.next} bpm</span>` : '')
   // metro.cuenta (11-05): cuenta atrás discreta bajo el metrónomo en el compás de entrada ("entra en 3"…).
-  + (D.metro.cuenta ? `<span class="next">entra en ${D.metro.cuenta}</span>` : '');
+  + (D.metro.cuenta ? `<span class="next">entra en ${D.metro.cuenta}</span>` : '')
+  // metro.sube (12-03, Spider progresivo): aviso grande del tempo que viene, con cuenta atrás, sin parar de tocar.
+  + (D.metro.sube ? `<span style="font:700 30px Arial;color:#111;background:#ff7043;border-radius:10px;padding:4px 14px;white-space:nowrap">▲ ${D.metro.sube} bpm en ${D.metro.en}</span>` : '');
 const L = D.ladder;
-document.getElementById('ladder').innerHTML = !L ? '' : '<span class="lbl">bpm</span>' + L.tempos.map((t, i) => `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}">${t}</span>`).join('');
+// L.grupos / L.sub (12-03, Spider progresivo; Alberto: "parece que va a ralentizar" al pasar de 120 a 70): cada grupo de
+// figura con su nombre, separado por una flecha, y debajo de cada tempo las notas por segundo, que siempre suben.
+document.getElementById('ladder').innerHTML = !L ? '' : !L.grupos ? '<span class="lbl">bpm</span>' + L.tempos.map((t, i) => `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}">${t}</span>`).join('')
+  : '<span class="lbl" style="text-align:right;line-height:17px">bpm<br><small style="font-size:11px">notas/s</small></span>' + L.tempos.map((t, i) => {
+    const g = L.grupos[i], nuevo = i === 0 || L.grupos[i - 1] !== g, semi = g !== L.grupos[0];   // el segundo grupo, en naranja
+    const NOM = { CORCHEAS: '♪ corcheas', SEMICORCHEAS: '♬ semi-<br>corcheas', TRESILLOS: '³ tresillos', SEISILLOS: '⁶ seisillos', REPASO: 'repaso' };
+    return (nuevo ? `${i ? '<span class="lbl" style="font-size:22px;margin:0 2px">➜</span>' : ''}<span class="lbl" style="font-size:13px;margin:0 4px 0 2px;color:${semi ? '#ff9e6e' : 'rgba(255,255,255,.6)'}">${NOM[g] || g.toLowerCase()}</span>` : '')
+      + `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}" style="flex-direction:column;height:44px;width:52px;line-height:16px${semi && i !== L.cur ? ';border-color:rgba(255,112,67,.45)' : ''}">${t}<small style="font-size:11px;font-weight:400;opacity:.85">${L.sub[i]}</small></span>`; }).join('');
 const S = D.strip;
 // S.top / S.chico (cromática a octavas, 11-05): la tira de la escala cromática, más arriba y con casillas más pequeñas.
 const stripEl = document.getElementById('strip'); stripEl.style.top = S && S.top ? S.top + 'px' : ''; stripEl.className = S && S.chico ? 'chico' : '';
@@ -98,6 +108,13 @@ const inlay = (f, y) => `<circle cx="${xOf(f)}" cy="${y}" r="8" fill="rgba(255,2
 if (12 >= lo && 12 <= hi) h += inlay(12, (yOf(1) + yOf(2)) / 2) + inlay(12, (yOf(3) + yOf(4)) / 2);
 for (let f = Math.max(1, lo); f <= hi; f++) h += `<text x="${xOf(f)}" y="${bot + 56}" text-anchor="middle" font-size="22" fill="rgba(255,255,255,.45)">${f}</text>`;
 const R = 26;
+// D.pauta (12-03, Spider): pauta de cuerpo en una línea discreta entre los números de los trastes y la tablatura.
+// D.pautaY (12-03, sweep): otra altura, cuando los bends y vibratos de la tablatura suben hasta esa línea.
+if (D.pauta) h += `<text x="800" y="${D.pautaY || bot + 98}" text-anchor="middle" font-size="21" font-style="italic" fill="rgba(160,220,160,.85)" font-family="Helvetica,Arial,sans-serif">✓ ${D.pauta}</text>`;
+// D.flecha (12-03, Spider progresivo): sentido del desplazamiento encima del bloque de 4 trastes que se toca.
+if (D.flecha) { const F = D.flecha, xc = (xOf(F.f0 !== undefined ? F.f0 : F.f) + xOf(F.f1 !== undefined ? F.f1 : F.f + 3)) / 2, y = TOP - 58, L2 = F.giro ? 150 : 90, c = F.giro ? '#ff7043' : 'rgba(226,179,79,.55)', w = F.giro ? 8 : 4, x1 = xc - F.dir * L2 / 2, x2 = xc + F.dir * L2 / 2, hd = F.giro ? 22 : 13;
+  h += `<line x1="${x1}" y1="${y}" x2="${x2 - F.dir * hd * 0.6}" y2="${y}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M ${x2} ${y} l ${-F.dir * hd} ${-hd * 0.75} l 0 ${hd * 1.5} z" fill="${c}"/>`;
+  if (F.giro) h += `<text x="${xc + F.dir * (L2 / 2 + 18)}" y="${y + 9}" text-anchor="${F.dir > 0 ? 'start' : 'end'}" font-size="26" font-weight="700" fill="#ff7043" font-family="Helvetica,Arial,sans-serif">cambia de sentido</text>`; }
 if (D.tab) {   // tablatura de la frase con figuras: la nota en curso en amarillo, lo tocado en blanco, lo pendiente en gris
   // Paginado (vídeos del Spider, 2026-10-25): una vuelta de 48 notas no cabe legible en una línea, así que con
   // tab.from se dibuja solo la página [from, from + beats) y el resto de la vuelta se salta; sin from, como antes.
@@ -172,6 +189,17 @@ if (D.marks) {
     h += `<polygon points="${ex + Math.cos(ang) * 6},${ey + Math.sin(ang) * 6} ${ex - Math.cos(ang - .5) * ah},${ey - Math.sin(ang - .5) * ah} ${ex - Math.cos(ang + .5) * ah},${ey - Math.sin(ang + .5) * ah}" fill="#ffd640"/>`;
     h += `<text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="22" font-weight="700" fill="#ffd640">½</text>`; }
 }
+// D.triadas (12-03, sweep, Alberto: "ir mostrando las triadas que recorre para que queden claras y se memoricen las
+// posiciones"): cada tresillo es una triada; su forma une sus tres notas por debajo de los círculos. La que suena,
+// dorada; las ya tocadas, tenues (al acabar el compás quedan las formas encadenadas); las que vienen, discontinuas.
+if (D.triadas) D.triadas.forEach(g => { const pts = g.pts.map(([s, f]) => [xOf(f), yOf(s)]), cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const st = { cur: ['rgba(255,214,64,.45)', 'none', 2.5, ''], done: ['rgba(120,200,255,.55)', 'rgba(120,200,255,.08)', 4, ''], pend: ['rgba(255,255,255,.28)', 'none', 3, 'stroke-dasharray="8 8"'] }[g.st];
+  // Polígono "inflado" desde el centro para que rodee las notas (y si las tres están en una cuerda, una cápsula).
+  const inf = pts.map(([x, y]) => { const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1; return [x + dx / d * 34, y + dy / d * 34]; });
+  const flat = Math.max(...pts.map(p => p[1])) - Math.min(...pts.map(p => p[1])) < 1;
+  h += flat ? `<rect x="${Math.min(...pts.map(p => p[0])) - 36}" y="${cy - 36}" width="${Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])) + 72}" height="72" rx="36" fill="${st[1]}" stroke="${st[0]}" stroke-width="${st[2]}" ${st[3]}/>`
+    : `<polygon points="${inf.map(p => p.join(',')).join(' ')}" fill="${st[1]}" stroke="${st[0]}" stroke-width="${st[2]}" stroke-linejoin="round" ${st[3]}/>`;
+  if (g.st === 'cur' && g.txt && !D.triadasSobrias) h += `<text x="${flat ? Math.min(...pts.map(p => p[0])) - 46 : cx}" y="${flat ? cy + 6 : Math.min(...inf.map(p => p[1])) - 10}" text-anchor="${flat ? 'end' : 'middle'}" font-size="18" font-weight="700" fill="#ffd640">${g.txt}</text>`; });
 D.notes.forEach(nt => {
   if (nt.state === 'hidden') return;
   const x = xOf(nt.fret), y0 = yOf(nt.string), B = nt.bend, y = y0 - (B ? B.p * (B.full ? 44 : 16) : 0);
@@ -205,7 +233,7 @@ D.notes.forEach(nt => {
   h += `<circle cx="${x}" cy="${y}" r="${r}" fill="#0d0d0d"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${flash ? '#fff' : 'rgba(255,255,255,.25)'}" stroke-width="${flash ? 3 : 1.2}"/>`;
   h += `<text x="${x}" y="${y + (r > R ? 11 : 8)}" text-anchor="middle" font-size="${r > R ? 32 : 24}" font-weight="700" font-family="Helvetica,Arial,sans-serif" fill="${pend ? 'rgba(255,255,255,.6)' : '#fff'}">${nt.label}</text>`;
   if (nt.mx) h += `<path d="M ${x - 13} ${y - 13} L ${x + 13} ${y + 13} M ${x + 13} ${y - 13} L ${x - 13} ${y + 13}" stroke="#ffd640" stroke-width="5" stroke-linecap="round"/>`;   // golpe apagado
-  if (nt.lig) { const xa = xOf(nt.lig.from), my = y + R + 6; h += `<path d="M ${xa} ${my} Q ${(xa + x) / 2} ${my + 26} ${x} ${my}" fill="none" stroke="#ffd640" stroke-width="4"/><text x="${(xa + x) / 2}" y="${my + 8}" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd640">${nt.lig.t === 'P' ? 'pull-off' : 'hammer-on'}</text>`; }   // ligado
+  if (nt.lig) { const xa = xOf(nt.lig.from), my = y + R + 6; h += `<path d="M ${xa} ${my} Q ${(xa + x) / 2} ${my + 26} ${x} ${my}" fill="none" stroke="#ffd640" stroke-width="4"/><text x="${(xa + x) / 2}" y="${my + 8}" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd640">${nt.lig.t === 'P' ? 'pull-off' : nt.lig.t === 'T' ? 'tapping' : 'hammer-on'}</text>`; }   // ligado (T: tapping, 12-03, sweep de Alberto)
   if (nt.vib) h += `<path d="M ${x + R + 12} ${y} q 6 -9 12 0 q 6 9 12 0 q 6 -9 12 0 q 6 9 12 0 q 6 -9 12 0 q 6 9 12 0" fill="none" stroke="#ffd640" stroke-width="4"/>`;   // vibrato
   h += ringOf(nt, x, y);
   if (D.badges) h += badge(x, y, nt.iv, false);

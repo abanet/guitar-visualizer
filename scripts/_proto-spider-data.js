@@ -28,7 +28,90 @@ const C = SEMI ? 0.25 : 0.5;
 const ROTULO = 'Cuando te salga limpio: corre un traste en cada vuelta, hasta el 12 y vuelta';
 const base = (nombre, o) => ({ title: 'Spider · reto anual de calentamiento', name: nombre, rootPc: -1, pagina: SEMI ? 8 : 16, ...(SEMI ? { rotulo: ROTULO } : {}), ...o });
 
+// RECORRIDO PROGRESIVO (12-03, Alberto, vídeos del regalo de año nuevo): un vídeo por secuencia que ENSEÑA el ejercicio
+// y sirve a cualquier nivel: "desde un ritmo lento para iniciación hasta uno superrápido de estrella", recorriendo el
+// mástil de izquierda a derecha y vuelta, y el tempo sube también en la ida y en la vuelta. Los de noviembre no le
+// convencieron "por no ser incremental" (de 5 en 5 en posición fija apenas se notaba); la base, mejor que metrónomo.
+// Reglas (todas aprobadas por Alberto el 12-03):
+// - "Se trabaja sólo un patrón": la misma digitación a la ida y a la vuelta (1-2-3-4; 4-3-2-1 en los ligados
+//   descendentes); al acabar una pasada se corre un traste y se vuelve en sentido contrario.
+// - Corcheas 60→120 de 10 en 10 (4 posiciones por tempo) y semicorcheas 70→180 (8 posiciones por tempo: a 180 son 12
+//   notas/s), así cada tempo dura lo mismo en pulsos y el mástil se recorre sin cortes. Tresillos: tresillos 60→120 y
+//   seisillos 70→120. Repaso combinado: una sola fase 60→140.
+// - Cambio de tempo sin parada (aviso junto al metrónomo), flecha de sentido, dedo dentro del círculo.
+// _proto-tecnica.js --tramos 0,6,16 saca solo esos tempos (clips de prueba).
+const rango = (a, b) => [...Array((b - a) / 10 + 1)].map((_, i) => a + 10 * i);
+const fase = (bpms, d, np, cap) => bpms.map(bpm => ({ bpm, d, np, cap }));
+// Topes (12-03, Alberto: "no son ejercicios de rapidez sino de calentamiento… no hay que quedarse cortos, pero no hace
+// falta una supervelocidad"): semicorcheas hasta 130 (8,7 notas/s); los ligados, que cuestan menos, hasta 140; los
+// saltos de cuerda hasta 120; seisillos hasta 90; el repaso, 60→130.
+const PLAN_HASTA = (tope, np = 4) => [...fase(rango(60, 120), 0.5, np, 'CORCHEAS'), ...fase(rango(70, tope), 0.25, 2 * np, 'SEMICORCHEAS')];   // np: posiciones por tempo en corcheas
+const PLAN = PLAN_HASTA(130);
+// Camino de posiciones (traste del dedo 1): 1, 2… hasta max y vuelta; max = 9 si la pasada ocupa 4 trastes (meñique al 12).
+const camino = (max) => k => { const per = 2 * (max - 1), m = k % per; return m <= max - 1 ? m + 1 : per - m + 1; };
+// unidad(p, d, vuelta): lo que se toca en una posición (vuelta = pasada de regreso, 0/1).
+// inicio (12-03, Alberto: ¿lo aprobaría un profesional como calentamiento diario?): NO se empieza en el traste 1 en frío
+// (trastes más anchos, la mano más abierta), sino en la zona media: dedo 1 en el 5, sube hasta el 12, baja al 1 y vuelve.
+// En la diagonal (dedo 1 del 1 al 4) se empieza en el 3.
+const recorridoProgresivo = (nombre, unidad, o = {}) => { const plan = o.plan || PLAN, max = o.max || 9, C = camino(max), k0 = (o.inicio || (max >= 9 ? 5 : 3)) - 1; let k = k0;
+  // mueve: hacia dónde se corre el traste después (+1 hacia el 12, -1 hacia el 1); giro: la posición donde cambia el
+  // sentido (al llegar al 12 y al volver al 1). Para la flecha de arriba (Alberto 12-03, P.flechaDesplaza).
+  const dirOf = j => Math.sign(C(j + 1) - C(j));
+  const vueltas = plan.map(t => [...Array(t.np)].flatMap(() => { const p = C(k), u = unidad(p, t.d, k % 2, k), mueve = dirOf(k), giro = k > k0 && dirOf(k - 1) !== mueve; k++; return u.map(it => ({ ...it, pos: p, mueve, giro })); }));
+  // notas por pulso de cada tempo (fila de tempos de abajo: notas/s)
+  const npb = vueltas.map(v => v.filter(it => !it.r).length / v.reduce((a, it) => a + it.d, 0));
+  return base(nombre, { seguido: true, porPosicion: true, plan: plan.map((t, i) => ({ ...t, npb: npb[i] })), vueltas, capVueltas: plan.map(t => t.cap),
+    paginas: plan.map(t => o.pagina ? o.pagina(t) : (t.d < 0.5 ? 8 : 16)),
+    rotulo: 'Empieza en el tempo que te salga limpio: el tempo sube cada pocos trastes', rotuloUnCompas: true,
+    // Aviso del cambio de tempo (Alberto 12-03: "una señal visual que avise en el cambio de ritmo… sin que haya parada,
+    // para que el ejercicio fluya"): sin compás de respiro; en el último compás de cada tempo, junto a los bpm,
+    // "▲ 70 bpm en 3…", y en el primero del tempo nuevo los bpm en rojo. Se toca sin parar.
+    noRest: true, avisoTempo: true, soloDedo: true, captionChico: true, flechaDesplaza: true,
+    // Pautas de cuerpo (12-03: lo que un profesional pediría en un calentamiento diario): una por tempo, en rueda.
+    pautas: PAUTAS, ...(o.extra || {}) }); };
+const PAUTAS = ['Presión mínima: aprieta lo justo para que la nota suene limpia', 'Hombros y muñeca sueltos, y respira',
+  'Dedos cerca de las cuerdas: no los levantes de más', 'Pulgar relajado detrás del mástil, sin apretar',
+  'Si notas tensión o molestia, para y baja el tempo', 'Quédate en el tempo en que te salga limpio: no es una prueba de velocidad'];
+const cuerdas = (orden, p, d, o, dedos) => orden.flatMap(s => grupo(s, p, d, o, dedos));
+const acentuaPulso = (its) => { let at = 0; return its.map(it => { const r = Math.abs(at - Math.round(at)) < 1e-6 ? { ...it, acc: true } : it; at += it.d; return r; }); };
+
 module.exports = {
+  // ── Recorrido progresivo (12-03): las 12 secuencias del reto, un vídeo cada una ──
+  // 1. Cuerda a cuerda: 1-2-3-4 de la 6ª a la 1ª, se corre un traste y 1-2-3-4 de la 1ª a la 6ª.
+  cuerdaProg: recorridoProgresivo('Secuencia 1 · Cuerda a cuerda (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d)),
+  // 2. Diagonal: cada cuerda un traste más arriba (6ª en p…p+3, 1ª en p+5…p+8); de vuelta, la diagonal al revés desde la
+  // posición siguiente. Ocupa 9 trastes: el dedo 1 va del 1 al 4 y vuelve (la 1ª cuerda llega al 12).
+  diagonalProg: recorridoProgresivo('Secuencia 2 · Diagonal ascendente (1-2-3-4)', (p, d, v) => (v ? baja : sube).flatMap(s => grupo(s, p + 6 - s, d)), { max: 4 }),
+  // 3. Salto de una cuerda: 6-4, 5-3, 4-2, 3-1 y de vuelta 1-3, 2-4, 3-5, 4-6.
+  salto1Prog: recorridoProgresivo('Secuencia 3 · Salto de una cuerda (1-2-3-4)', (p, d, v) => cuerdas(v ? [1, 3, 2, 4, 3, 5, 4, 6] : [6, 4, 5, 3, 4, 2, 3, 1], p, d), { plan: PLAN_HASTA(120, 3) }),   // 32 notas por pasada: 3 posiciones por tempo, para que dure como los demás
+  // 4. Araña en dos cuerdas: dedos 1 y 3 en una, 2 y 4 en la otra, y cruzados; pares 6-5, 4-3, 2-1 (de vuelta 1-2, 3-4, 5-6).
+  dosCuerdasProg: recorridoProgresivo('Secuencia 4 · Araña en dos cuerdas (1-2-3-4)', (p, d, v) => (v ? [[1, 2], [3, 4], [5, 6]] : [[6, 5], [4, 3], [2, 1]]).flatMap(([a, b]) =>
+    [[a, b, a, b], [b, a, b, a]].flatMap(cs => cs.map((s, k) => n(s, p + k, d, { fg: k + 1 }))))),
+  // 5. Ligados ascendentes: se pulsa el 1 y 2-3-4 de martillo, en todas las cuerdas.
+  ligAscProg: recorridoProgresivo('Secuencia 5 · Ligados ascendentes (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d, k => (k ? { lig: 'H' } : {})), { plan: PLAN_HASTA(140) }),
+  // 6. Ligados descendentes: se pulsa el 4 y 3-2-1 tirando (pull-off), en todas las cuerdas; empieza por la 1ª.
+  ligDescProg: recorridoProgresivo('Secuencia 6 · Ligados descendentes (4-3-2-1)', (p, d, v) => cuerdas(v ? sube : baja, p, d, k => (k ? { lig: 'P' } : {}), [4, 3, 2, 1]), { plan: PLAN_HASTA(140) }),
+  // 7. Pares de dedos (12-03, Alberto elige B: abrir la mano en frío y en los trastes graves no es de calentamiento):
+  // en cada cuerda se alternan dos dedos y los otros se quedan quietos; los seis pares, siempre en el mismo orden
+  // (1-2, 1-3, 1-4, 2-3, 2-4, 3-4), uno por cuerda, también de vuelta. Independencia de dedos sin estirar.
+  paresProg: recorridoProgresivo('Secuencia 7 · Pares de dedos (1-2, 1-3, 1-4, 2-3, 2-4, 3-4)', (p, d, v) => (v ? baja : sube).flatMap((s, i) => {
+    const [a, b] = [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]][i]; return [a, b, a, b].map(fg => n(s, p + fg - 1, d, { fg })); })),
+  // 8. Tresillos: tres notas por pulso (el acento del pulso cae cada vez en un dedo distinto) y luego seisillos.
+  tresillosProg: recorridoProgresivo('Secuencia 8 · Tresillos (1-2-3-4)', (p, d, v) => acentuaPulso(cuerdas(v ? baja : sube, p, d)),
+    { plan: [...fase(rango(60, 120), 1 / 3, 4, 'TRESILLOS'), ...fase(rango(70, 90), 1 / 6, 8, 'SEISILLOS')], pagina: t => (t.d < 0.3 ? 4 : 8) }),
+  // 9. Acentos: acento en la primera nota de cada cuerda (en semicorcheas, la del pulso).
+  acentosProg: recorridoProgresivo('Secuencia 9 · Acentos (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d, k => (k ? {} : { acc: true }))),
+  // 10. Salto de dos cuerdas: 6-3, 5-2, 4-1 y de vuelta 1-4, 2-5, 3-6.
+  salto2Prog: recorridoProgresivo('Secuencia 10 · Salto de dos cuerdas (1-2-3-4)', (p, d, v) => cuerdas(v ? [1, 4, 2, 5, 3, 6] : [6, 3, 5, 2, 4, 1], p, d), { plan: PLAN_HASTA(120) }),
+  // 11. Púa alterna y apagado: una pasada con púa alterna y la siguiente igual con palm mute.
+  puaProg: recorridoProgresivo('Secuencia 11 · Púa alterna y apagado (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d).map((it, i) => ({ ...it, strum: i % 2 ? 'u' : 'd', pm: !!v })), { extra: { rowLabel: 'púa' } }),
+  // 12. Repaso combinado: ligado ascendente en corcheas en 6ª-5ª, tresillos en 4ª-3ª y semicorcheas acentuadas en 2ª-1ª
+  // (10 pulsos por pasada; de vuelta, el mismo reparto por cuerdas en orden contrario). Una sola fase, 60→130.
+  combinadoProg: recorridoProgresivo('Secuencia 12 · Repaso combinado (1-2-3-4)', (p, d, v) => {
+    const lig = ss => cuerdas(ss, p, 0.5, k => (k ? { lig: 'H' } : {})), tres = (ss, extra) => [...cuerdas(ss, p, T), n(extra, p, T, { fg: 1 })], semi = (ss, fin) => [...cuerdas(ss, p, 0.25, k => (k ? {} : { acc: true })), n(fin, p + 3, 1, { fg: 4 })];
+    return v ? [...semi([1, 2], 2), ...tres([3, 4], 4), ...lig([5, 6])] : [...lig([6, 5]), ...tres([4, 3], 3), ...semi([2, 1], 1)]; },
+    { plan: fase(rango(60, 130), 0.5, 4, 'REPASO'), pagina: () => 10 }),
+
   // 1. Cuerda a cuerda: sube de la 6ª a la 1ª con 1-2-3-4 y baja con 4-3-2-1.
   cuerda: base('Secuencia 1 · Cuerda a cuerda (1-2-3-4)', { items: ida(POS, C) }),
   // 2. Diagonal: cada cuerda empieza un traste más arriba; se baja deshaciendo la diagonal.

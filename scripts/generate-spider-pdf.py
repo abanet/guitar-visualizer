@@ -10,7 +10,7 @@ con los días reales del año (febrero 28 o 29), el año y un QR de verdad al ca
 
 Orden de las 24 combinaciones (decisión 2026-10-25, revisada con ChatGPT): de menos a más salto entre dedos
 y con la pareja anular-meñique al final de cada grupo; el día N del mes es la combinación N y del 25 al final
-del mes se repasa la que cada uno lleve peor. Cada mes cambia la forma de tocarlas (la "secuencia").
+del mes se repasa la que cada uno lleve peor. Desde 12-04 es el mismo ejercicio todo el año (ver CONSEJOS).
 
 Requiere: pip3 install --user reportlab pillow
 Dos QR (decisión de Alberto 2026-10-25): la cara 1 lleva a BanetMasa (dónde se explica cada secuencia) y la
@@ -40,20 +40,24 @@ COMBINACIONES = ['1-2-3-4', '4-3-2-1', '1-2-4-3', '2-1-3-4', '3-4-2-1', '4-3-1-2
                  '2-1-4-3', '2-3-4-1', '2-4-3-1', '3-4-1-2', '1-3-2-4', '3-1-2-4', '3-2-1-4', '4-1-2-3',
                  '4-2-1-3', '4-2-3-1', '1-4-2-3', '2-3-1-4', '3-2-4-1', '4-1-3-2', '2-4-1-3', '3-1-4-2']
 
-# (nombre, instrucción) de cada mes; textos de la revisión con ChatGPT del 2026-10-25.
-SECUENCIAS = [
-    ('Cuerda a cuerda', 'Recorre las seis cuerdas y vuelve.'),
-    ('Diagonal ascendente', 'Sube un traste en cada cuerda.'),
-    ('Salto de una cuerda', 'Alterna cuerdas dejando una intermedia.'),
-    ('Araña en dos cuerdas', 'Alterna dedos entre cuerdas vecinas.'),
-    ('Ligados ascendentes', 'Pulsa la primera nota y liga las demás.'),
-    ('Ligados descendentes', 'Tira suavemente de cada dedo al bajar.'),
-    ('Desplazamiento por el mástil', 'Sube una posición en cada pasada.'),
-    ('Tresillos', 'Tres notas por pulso, con metrónomo.'),
-    ('Semicorcheas acentuadas', 'Acentúa la primera nota de cada grupo.'),
-    ('Salto de dos cuerdas', 'Salta dos cuerdas sin perder precisión.'),
-    ('Púa alterna y apagado', 'Primero púa alterna; luego añade palm mute.'),
-    ('Repaso combinado', 'Combina técnicas sin perder limpieza.'),
+# 12-04 (Alberto): el Spider es SOLO el ejercicio de 4 dedos con el orden cambiado, una digitación al día, todo el
+# año en grupos de 4 ("para trabajar todos los dedos"; se descartó alternar meses en tresillos con 3 dedos). Las 12
+# secuencias variadas (diagonal, pares, ligados, saltos, púa…) pasan a otro producto, el "calentamiento completo"
+# (copia del script y del PDF en ~/guitar-visualizer-assets/spider/*12secuencias*). La franja de cada mes ya no
+# cambia el ejercicio: da una clave para tocar mejor el mismo Spider. Enero explica cómo se hace.
+CONSEJOS = [
+    ('CÓMO SE HACE', 'La digitación del día en cada cuerda, de la 6ª a la 1ª y vuelta.'),
+    ('EN FRÍO', 'Empieza en el traste 5: abajo los trastes estiran demasiado.'),
+    ('PRESIÓN', 'Aprieta solo lo justo para que la nota suene limpia.'),
+    ('DEDOS', 'Arqueados, con la yema y pegados al traste.'),
+    ('LOS QUIETOS', 'Los dedos que no tocan, cerca de la cuerda.'),
+    ('PÚA', 'Alterna estricta: abajo-arriba, también al cambiar de cuerda.'),
+    ('CUERPO', 'Hombros y muñeca sueltos; si algo molesta, para.'),
+    ('TEMPO', 'Sube solo cuando salga limpio tres veces seguidas.'),
+    ('ESCUCHA', 'Todas las notas igual de fuertes y del mismo largo.'),
+    ('POR EL MÁSTIL', 'Corre un traste en cada vuelta, hasta el 12 y vuelve.'),
+    ('SIN MIRAR', 'Mira el mástil lo menos posible.'),
+    ('BALANCE', 'Compara con enero y apunta tu progreso anual.'),
 ]
 
 # Geometría medida sobre las plantillas (1054x1492 px; ver el comentario de la cabecera). Por tarjeta:
@@ -106,10 +110,10 @@ def main():
         for fila, (s_top, s_bot, card_bot) in enumerate(FILAS[cara]):
             for col, (x0, x1) in enumerate(COLS):
                 mes = (cara - 1) * 6 + fila * 2 + col + 1
-                nombre, instruccion = SECUENCIAS[mes - 1]
+                nombre, instruccion = CONSEJOS[mes - 1]
                 # Franja de la secuencia: número en rojo + nombre en negrita + instrucción, en una sola línea;
                 # el cuerpo de letra baja lo justo para que quepa la más larga ("Desplazamiento por el mástil").
-                t, n, ins = f'SECUENCIA {mes}', nombre.upper(), '· ' + instruccion
+                t, n, ins = 'CLAVE', nombre.upper(), '· ' + instruccion
                 total = lambda s: (pdfmetrics.stringWidth(t, 'Helvetica-Bold', s) + pdfmetrics.stringWidth(n, 'Helvetica-Bold', s)
                                    + pdfmetrics.stringWidth(ins, 'Helvetica', s * 0.95) + 11)
                 fs = min(8.6, 8.6 * (px(x1) - px(x0) - 14) / total(8.6))
@@ -124,9 +128,11 @@ def main():
                 tabla(c, px(x0), py(s_bot) - 4, px(x1), py(card_bot) + 5, args.year, mes)
 
         qx0, qy0, qx1, qy1 = QR_BOX[cara]
-        url, rotulo = ((args.url_banetmasa, 'VÍDEOS · BANETMASA') if cara == 1
-                       else (args.url_todoritmos, 'RITMOS · TODORITMOS'))
-        qr(c, url, rotulo, px(qx0), py(qy1), px(qx1) - px(qx0), py(qy0) - py(qy1))
+        # 12-04 (Alberto): el Spider se toca sobre los ritmos de TodoRitmos, así que ese QR va en el mejor sitio
+        # (cara 1, arriba a la derecha) y con rótulo rojo; BanetMasa pasa a la cara 2 como "MÁS EJERCICIOS".
+        url, rotulo, color = ((args.url_todoritmos, 'RITMOS · TODORITMOS', ROJO) if cara == 1
+                              else (args.url_banetmasa, 'MÁS EJERCICIOS · BANETMASA', NEGRO))
+        qr(c, url, rotulo, px(qx0), py(qy1), px(qx1) - px(qx0), py(qy0) - py(qy1), color)
         if cara == 1:
             tx0, ty0, tx1, ty1 = YEAR_TAPA
             c.setFillColor(white); c.rect(px(tx0), py(ty1), px(tx1) - px(tx0), py(ty0) - py(ty1), stroke=0, fill=1)
@@ -139,7 +145,7 @@ def main():
 
 
 def tabla(c, x0, ytop, x1, ybot, year, mes):
-    """Dos columnas de 16 filas (días 1-16 y 17-fin) con cabecera DÍA · COMBINACIÓN · BPM MÁX."""
+    """Dos columnas de 16 filas (días 1-16 y 17-fin) con cabecera DÍA · COMBINACIÓN · TEMPO LIMPIO"""
     dias = calendar.monthrange(year, mes)[1]
     gap = 10
     wcol = (x1 - x0 - gap) / 2
@@ -154,8 +160,9 @@ def tabla(c, x0, ytop, x1, ybot, year, mes):
         c.setFillColor(FONDO_CAB); c.rect(cx, ytop - hcab, wcol, hcab, stroke=0, fill=1)
         c.setFillColor(HexColor('#333333')); c.setFont('Helvetica-Bold', 6.3)
         c.drawCentredString(cx + w_dia / 2, ytop - hcab + 3.4, 'DÍA')
-        c.drawCentredString(cx + w_dia + w_comb / 2, ytop - hcab + 3.4, 'COMBINACIÓN')
-        c.drawCentredString(cx + w_dia + w_comb + w_bpm / 2, ytop - hcab + 3.4, 'BPM MÁX.')
+        c.drawCentredString(cx + w_dia + w_comb / 2, ytop - hcab + 3.4, 'DIGITACIÓN')
+        # 12-03 (Alberto): es un calentamiento, no una prueba de velocidad → "TEMPO LIMPIO" en vez de "BPM MÁX.".
+        c.drawCentredString(cx + w_dia + w_comb + w_bpm / 2, ytop - hcab + 3.4, 'TEMPO LIMPIO')
         y = ytop - hcab
         for i in range(filas):
             d = j * 16 + i + 1
@@ -194,9 +201,9 @@ def tabla(c, x0, ytop, x1, ybot, year, mes):
     c.setDash()
 
 
-def qr(c, url, rotulo, x, y, w, h):
+def qr(c, url, rotulo, x, y, w, h, color=NEGRO):
     """QR vectorial de verdad (reportlab) en el recuadro blanco de la plantilla, con su rótulo debajo."""
-    c.setFillColor(NEGRO); c.setFont('Helvetica-Bold', 6)
+    c.setFillColor(color); c.setFont('Helvetica-Bold', min(6.5, 6.5 * (w - 8) / pdfmetrics.stringWidth(rotulo, 'Helvetica-Bold', 6.5)))
     c.drawCentredString(x + w / 2, y + 6, rotulo)
     lado = min(w, h) - 24
     y += 6
