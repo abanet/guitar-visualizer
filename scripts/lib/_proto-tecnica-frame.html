@@ -37,6 +37,8 @@
   #strip .it small { font: 700 13px Arial; color: rgba(255,255,255,.42); line-height: 15px; }
   #strip.chico { gap: 8px; } #strip.chico .it { min-width: 56px; height: 54px; padding: 0 6px; } #strip.chico .it small { font-size: 14px; line-height: 15px; color: rgba(255,255,255,.55); } #strip.chico .it.nat b { line-height: 30px; }
   #strip.chico .it.nat b { color: rgba(255,255,255,.95); } #strip.chico .it.nat { border-color: rgba(120,220,235,.6); }
+  /* S.fino (12-07, ii-V-I de colaboración): tira baja en una línea ("ii Dm7"), cabe entre el crédito y el mástil sin moverlo. */
+  #strip.fino { gap: 10px; } #strip.fino .it { height: 38px; min-width: 110px; flex-direction: row-reverse; gap: 8px; padding: 0 14px; border-radius: 19px; } #strip.fino .it b { font-size: 23px; } #strip.fino .it small { font-size: 15px; }
   #strip .it.on { background: #e2b34f; border-color: #fff; box-shadow: 0 0 18px rgba(226,179,79,.7); }
   #strip .it.on b { color: #111; } #strip .it.on small { color: rgba(0,0,0,.6); }
   #strip .it.on.may { background: #ffa726; box-shadow: 0 0 18px rgba(255,167,38,.75); }
@@ -72,7 +74,7 @@ document.getElementById('metro').innerHTML = !D.metro ? '' : `<span class="bpm"$
   // metro.cuenta (11-05): cuenta atrás discreta bajo el metrónomo en el compás de entrada ("entra en 3"…).
   + (D.metro.cuenta ? `<span class="next">entra en ${D.metro.cuenta}</span>` : '')
   // metro.sube (12-03, Spider progresivo): aviso grande del tempo que viene, con cuenta atrás, sin parar de tocar.
-  + (D.metro.sube ? `<span style="font:700 30px Arial;color:#111;background:#ff7043;border-radius:10px;padding:4px 14px;white-space:nowrap">▲ ${D.metro.sube} bpm en ${D.metro.en}</span>` : '');
+  + (D.metro.sube ? `<span style="font:700 30px Arial;color:#111;background:#ff7043;border-radius:10px;padding:4px 14px;white-space:nowrap">▲ ${D.metro.sube} bpm${D.metro.subeFig ? ' · ' + D.metro.subeFig : ''} en ${D.metro.en}</span>` : '');
 const L = D.ladder;
 // L.grupos / L.sub (12-03, Spider progresivo; Alberto: "parece que va a ralentizar" al pasar de 120 a 70): cada grupo de
 // figura con su nombre, separado por una flecha, y debajo de cada tempo las notas por segundo, que siempre suben.
@@ -84,8 +86,8 @@ document.getElementById('ladder').innerHTML = !L ? '' : !L.grupos ? '<span class
       + `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}" style="flex-direction:column;height:44px;width:52px;line-height:16px${semi && i !== L.cur ? ';border-color:rgba(255,112,67,.45)' : ''}">${t}<small style="font-size:11px;font-weight:400;opacity:.85">${L.sub[i]}</small></span>`; }).join('');
 const S = D.strip;
 // S.top / S.chico (cromática a octavas, 11-05): la tira de la escala cromática, más arriba y con casillas más pequeñas.
-const stripEl = document.getElementById('strip'); stripEl.style.top = S && S.top ? S.top + 'px' : ''; stripEl.className = S && S.chico ? 'chico' : '';
-document.getElementById('strip').innerHTML = !S ? '' : S.items.map((it, i) => `<span class="it${it.nat ? ' nat' : ''}${S.on.includes(i) ? ' on' + (S.q ? ' ' + S.q : '') : ''}"><b>${it.label}</b><small>${it.sub}</small></span>`).join('')
+const stripEl = document.getElementById('strip'); stripEl.style.top = S && S.top ? S.top + 'px' : ''; stripEl.className = S && S.chico ? 'chico' : S && S.fino ? 'fino' : '';
+document.getElementById('strip').innerHTML = !S ? '' : S.items.map((it, i) => `<span class="it${it.nat ? ' nat' : ''}${S.on.includes(i) ? ' on' + (S.q ? ' ' + S.q : '') : ''}"${it.w ? ` style="min-width:${it.w}px"` : ''}><b>${it.label}</b><small>${it.sub}</small></span>`).join('')
   + (S.pill ? `<span class="q ${S.q || ''}">${S.q ? (S.iv || '3ª') + ' ' + (S.q === 'may' ? 'mayor' : 'menor') : ''}</span>` : '');
 // Placa pequeña con el intervalo (como appendIntervalBadge del reproductor / el dedo de los Drop2): círculo arriba a la derecha.
 const badge = (x, y, iv, dim) => iv ? `<circle cx="${x + 22}" cy="${y - 22}" r="13" fill="rgba(20,20,20,.75)" stroke="rgba(255,255,255,.4)" stroke-width="1" opacity="${dim ? .55 : 1}"/><text x="${x + 22}" y="${y - 22 + 5}" text-anchor="middle" font-size="${iv.length > 1 ? 12 : 15}" font-weight="700" fill="#ffd640" opacity="${dim ? .55 : 1}" font-family="Helvetica,Arial,sans-serif">${iv}</text>` : '';

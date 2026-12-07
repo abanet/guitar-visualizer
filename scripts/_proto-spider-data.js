@@ -53,11 +53,15 @@ const camino = (max) => k => { const per = 2 * (max - 1), m = k % per; return m 
 // inicio (12-03, Alberto: ¿lo aprobaría un profesional como calentamiento diario?): NO se empieza en el traste 1 en frío
 // (trastes más anchos, la mano más abierta), sino en la zona media: dedo 1 en el 5, sube hasta el 12, baja al 1 y vuelve.
 // En la diagonal (dedo 1 del 1 al 4) se empieza en el 3.
+// o.porBloque (12-06, Alberto sobre los 3 nuevos: "salen muchas notas marcadas que no sé por qué", "la que sale no es la
+// siguiente que se va a hacer"): cuando la misma posición se toca varias veces en la vuelta con cuerdas distintas
+// (diagonal cruzada, cambios de posición), cada visita lleva it.bloque y el mástil enseña solo las notas de ESA visita;
+// sin él se veían juntas todas las de la posición. Los 24 Spider y las 12 secuencias no lo usan: salen igual.
 const recorridoProgresivo = (nombre, unidad, o = {}) => { const plan = o.plan || PLAN, max = o.max || 9, C = camino(max), k0 = (o.inicio || (max >= 9 ? 5 : 3)) - 1; let k = k0;
   // mueve: hacia dónde se corre el traste después (+1 hacia el 12, -1 hacia el 1); giro: la posición donde cambia el
   // sentido (al llegar al 12 y al volver al 1). Para la flecha de arriba (Alberto 12-03, P.flechaDesplaza).
   const dirOf = j => Math.sign(C(j + 1) - C(j));
-  const vueltas = plan.map(t => [...Array(t.np)].flatMap(() => { const p = C(k), u = unidad(p, t.d, k % 2, k), mueve = dirOf(k), giro = k > k0 && dirOf(k - 1) !== mueve; k++; return u.map(it => ({ ...it, pos: p, mueve, giro })); }));
+  const vueltas = plan.map(t => [...Array(t.np)].flatMap(() => { const p = C(k), u = unidad(p, t.d, k % 2, k), mueve = dirOf(k), giro = k > k0 && dirOf(k - 1) !== mueve; k++; return u.map(it => ({ ...it, pos: p, mueve, giro, ...(o.porBloque ? { bloque: k - 1 } : {}) })); }));
   // notas por pulso de cada tempo (fila de tempos de abajo: notas/s)
   const npb = vueltas.map(v => v.filter(it => !it.r).length / v.reduce((a, it) => a + it.d, 0));
   return base(nombre, { seguido: true, porPosicion: true, plan: plan.map((t, i) => ({ ...t, npb: npb[i] })), vueltas, capVueltas: plan.map(t => t.cap),
@@ -79,6 +83,12 @@ module.exports = {
   // ── Recorrido progresivo (12-03): las 12 secuencias del reto, un vídeo cada una ──
   // 1. Cuerda a cuerda: 1-2-3-4 de la 6ª a la 1ª, se corre un traste y 1-2-3-4 de la 1ª a la 6ª.
   cuerdaProg: recorridoProgresivo('Secuencia 1 · Cuerda a cuerda (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d)),
+  // Las 24 digitaciones (12-04, Alberto: "uno completo progresivo para cada digitación… una lista de Spider dentro de
+  // calentamiento… tener un vínculo para cada uno y en un futuro referenciarlos" desde métodos o una web de ejercicios).
+  // Como la secuencia 1 (cuerda a cuerda, recorrido desde el traste 5, 60→130) pero con la digitación del día N del
+  // PDF (DIGITACIONES[N-1]); se descartó un solo vídeo con las 24 seguidas. spiderD01Prog … spiderD24Prog.
+  ...Object.fromEntries(DIGITACIONES.map((d, i) => [`spiderD${String(i + 1).padStart(2, '0')}Prog`,
+    recorridoProgresivo(`Spider ${d.join('-')} · día ${i + 1} del reto`, (p, dd, v) => cuerdas(v ? baja : sube, p, dd, undefined, d))])),
   // 2. Diagonal: cada cuerda un traste más arriba (6ª en p…p+3, 1ª en p+5…p+8); de vuelta, la diagonal al revés desde la
   // posición siguiente. Ocupa 9 trastes: el dedo 1 va del 1 al 4 y vuelve (la 1ª cuerda llega al 12).
   diagonalProg: recorridoProgresivo('Secuencia 2 · Diagonal ascendente (1-2-3-4)', (p, d, v) => (v ? baja : sube).flatMap(s => grupo(s, p + 6 - s, d)), { max: 4 }),
@@ -98,7 +108,9 @@ module.exports = {
     const [a, b] = [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]][i]; return [a, b, a, b].map(fg => n(s, p + fg - 1, d, { fg })); })),
   // 8. Tresillos: tres notas por pulso (el acento del pulso cae cada vez en un dedo distinto) y luego seisillos.
   tresillosProg: recorridoProgresivo('Secuencia 8 · Tresillos (1-2-3-4)', (p, d, v) => acentuaPulso(cuerdas(v ? baja : sube, p, d)),
-    { plan: [...fase(rango(60, 120), 1 / 3, 4, 'TRESILLOS'), ...fase(rango(70, 90), 1 / 6, 8, 'SEISILLOS')], pagina: t => (t.d < 0.3 ? 4 : 8) }),
+    { plan: [...fase(rango(60, 120), 1 / 3, 4, 'TRESILLOS'), ...fase(rango(70, 90), 1 / 6, 8, 'SEISILLOS')], pagina: t => (t.d < 0.3 ? 4 : 8),
+      // 12-04 (Alberto: de agudo a grave el 1-2-3-4 de cada cuerda agrupa de 4 en 4 y tapa el tresillo): el acento del pulso suena.
+      extra: { accSonoro: true } }),
   // 9. Acentos: acento en la primera nota de cada cuerda (en semicorcheas, la del pulso).
   acentosProg: recorridoProgresivo('Secuencia 9 · Acentos (1-2-3-4)', (p, d, v) => cuerdas(v ? baja : sube, p, d, k => (k ? {} : { acc: true }))),
   // 10. Salto de dos cuerdas: 6-3, 5-2, 4-1 y de vuelta 1-4, 2-5, 3-6.
@@ -111,6 +123,70 @@ module.exports = {
     const lig = ss => cuerdas(ss, p, 0.5, k => (k ? { lig: 'H' } : {})), tres = (ss, extra) => [...cuerdas(ss, p, T), n(extra, p, T, { fg: 1 })], semi = (ss, fin) => [...cuerdas(ss, p, 0.25, k => (k ? {} : { acc: true })), n(fin, p + 3, 1, { fg: 4 })];
     return v ? [...semi([1, 2], 2), ...tres([3, 4], 4), ...lig([5, 6])] : [...lig([6, 5]), ...tres([4, 3], 3), ...semi([2, 1], 1)]; },
     { plan: fase(rango(60, 130), 0.5, 4, 'REPASO'), pagina: () => 10 }),
+
+  // Título (12-06, Alberto: "estos de calentamiento no se pueden llamar Spider: esos son los de los 4 dedos en un orden
+  // determinado en la misma cuerda y moviéndose por las cuerdas"): 'Calentamiento completo', no el del Spider.
+  // Luego (12-06): "yo pondría simplemente Calentamiento" → 'Calentamiento', también en las 9 secuencias aprobadas (al final).
+  // ── Tres más para el Calentamiento completo (12-05, Alberto: "crear 3 más de calentamiento para tener uno por mes…
+  // te había contado uno y pedido que como experto añadieras dos más"). Con los 9 aprobados (02-08, 10, 11) son 12. ──
+  // A. Diagonal cruzada (la de Alberto, 12-04/05): dedo 1 en la 6ª, 2 en la 5ª, 3 en la 4ª y 4 en la 3ª (un traste más
+  // cada uno); el dedo 1 salta de la 6ª a la 3ª y se vuelve en diagonal (1 en la 3ª … 4 en la 6ª); se corre un traste y
+  // otra vez. "Al llegar al traste 12 se baja una cuerda y se sigue": cada pasada por el mástil va en un juego de cuatro
+  // cuerdas, 6ª-3ª → 5ª-2ª → 4ª-1ª → 5ª-2ª → … (al cambiar el sentido, en el 12 y en el 1). 8 notas por posición:
+  // 12 posiciones por tempo en corcheas (96 notas, como la secuencia 1: 24 × 4).
+  cruzadaProg: recorridoProgresivo('Diagonal cruzada (un dedo por cuerda)', (p, d, v, k) => {
+    const a = [6, 5, 4, 5][Math.floor((k - 1) / 8) % 4];   // pasada (camino de 9 posiciones: cambia de sentido cada 8)
+    return [...[a, a - 1, a - 2, a - 3].map((s, i) => n(s, p + i, d, { fg: i + 1 })), ...[a - 3, a - 2, a - 1, a].map((s, i) => n(s, p + i, d, { fg: i + 1 }))]; },
+    { plan: PLAN_HASTA(130, 12), porBloque: true, extra: { title: 'Calentamiento' } }),
+  // B. Cambios de posición (propuesta de experto: el desplazamiento del brazo, que el resto no trabaja): en una cuerda,
+  // 1-2-3-4, el dedo 1 se lleva la mano a la posición siguiente (4 trastes más arriba) y 1-2-3-4; de vuelta 4-3-2-1 y
+  // bajada a la posición de partida. Cada posición, una cuerda nueva (6ª→1ª y vuelta). Ocupa 8 trastes: dedo 1 del 1 al 5.
+  // Cuerdas (12-06, Alberto: "en la 1 y 6 cuerda se desplaza dentro de la misma cuerda y se repite dos veces la secuencia"):
+  // con [...sube, ...baja] (12) la 1ª y la 6ª salían dos veces seguidas; ahora rueda de 10, 6→1→6 sin repetir los extremos.
+  cambiosProg: recorridoProgresivo('Cambios de posición (1-2-3-4 y salto)', (p, d, v, k) => { const s = [6, 5, 4, 3, 2, 1, 2, 3, 4, 5][k % 10];
+    const g = (q, dedos) => dedos.map(fg => n(s, q + fg - 1, d, { fg }));
+    return [...g(p, COMBO), ...g(p + 4, COMBO), ...g(p + 4, [4, 3, 2, 1]), ...g(p, [4, 3, 2, 1])]; }, { max: 5, inicio: 3, plan: PLAN_HASTA(130, 6), porBloque: true, extra: { title: 'Calentamiento' } }),
+  // C. Bending y vibrato suaves (propuesta de experto: preparar los tendones antes de tocar solos): nota de referencia y
+  // bend hasta ella con el dedo 3 (apoyado en el 1 y el 2): un tono en la 3ª, medio tono en la 2ª, y la nota de llegada
+  // con vibrato. Zona de los trastes 7 a 10 (las cuerdas ceden mejor y la mano no se abre). Lento: negras 60→100.
+  bendingProg: recorridoProgresivo('Bending y vibrato suaves (dedo 3)', (p, d) => { const q = p + 6;   // posiciones 1-3 → traste 7-9
+    return [n(3, q + 2, d, { fg: 3 }), n(3, q, d, { fg: 3, bend: 2 }), n(2, q + 1, d, { fg: 3 }), n(2, q, d, { fg: 3, bend: 1 }), n(2, q + 2, 2 * d, { fg: 3, vib: true })]; },
+    { max: 3, inicio: 1, plan: fase(rango(60, 100), 1, 8, 'NEGRAS'), pagina: () => 12,
+      extra: { title: 'Calentamiento', rotulo: 'Escucha la nota de referencia y llega a ella con el bend: afinado antes que rápido',
+        pautas: ['Empuja la cuerda con la muñeca girando, no solo con el dedo', 'Dedos 1 y 2 detrás del 3, ayudando a empujar',
+          'Llega a la nota de referencia: ni corto ni pasado', 'Vibrato ancho y lento, siempre volviendo a la nota', 'Si notas tensión o molestia, para y baja el tempo'] } }),
+
+  // D. Cromático con estiramiento (12-06, Alberto: "el 12 hacemos el cromático estiramiento", en lugar del bending, que
+  // "sería de técnica más que de calentamiento"): 1-2-3-4 con un traste libre entre dedo y dedo (trastes q, q+2, q+4, q+6),
+  // subiendo de la 6ª a la 1ª y bajando con 4-3-2-1. Empieza arriba (dedo 1 en el 9: trastes estrechos) y baja hasta el 5,
+  // así la apertura crece poco a poco; no baja más (en frío, abrir 7 trastes abajo del mástil es demasiado). Tope 120.
+  estiramientoProg: recorridoProgresivo('Cromático con estiramiento (un traste entre dedos)', (p, d, v) => {
+    const q = p + 4, g = (s, dedos) => dedos.map(fg => n(s, q + 2 * (fg - 1), d, { fg }));
+    return v ? baja.flatMap(s => g(s, [4, 3, 2, 1])) : sube.flatMap(s => g(s, COMBO)); },
+    { max: 5, inicio: 5, plan: PLAN_HASTA(120), extra: { title: 'Calentamiento' } }),
+
+  // ── Tres candidatos para el hueco 12 (12-07, Alberto: "solo hacer ejercicios de calentamiento que sean recomendados,
+  // probados y de uso habitual… haz las tres ideas para el 12"). Sacados de lo que repiten los artículos de profesores
+  // (Guitar Player, Acoustic Guitar, Guitar World, Dummies) y que aún no estaba en los 11. El estiramiento queda descartado.
+  // E. Escala mayor en posición (un dedo por traste, tónica en la 6ª con el dedo 2): sube 16 notas de la tónica a la 9ª
+  // y en la posición siguiente baja; cada posición, un traste más (tonalidad nueva). Tónica en rojo (P.raizPorPos).
+  escalaProg: recorridoProgresivo('Escala mayor en posición (un dedo por traste)', (p, d, v) => {
+    const x = p + 1, sube16 = [[6, 1, 2], [6, 3, 4], [5, 0, 1], [5, 1, 2], [5, 3, 4], [4, 0, 1], [4, 2, 3], [4, 3, 4], [3, 0, 1], [3, 2, 3], [3, 3, 4], [2, 1, 2], [2, 3, 4], [1, 0, 1], [1, 1, 2], [1, 3, 4]];
+    return (v ? [...sube16].reverse() : sube16).map(([st, o, fg]) => n(st, x + o, d, { fg })); },
+    { max: 8, inicio: 5, plan: PLAN_HASTA(130, 6), extra: { title: 'Calentamiento', raizPorPos: Object.fromEntries([...Array(9)].map((_, p) => [p, (42 + p) % 12])) } }),
+  // F. Deslizamientos (Acoustic Guitar: llegar a cada nota deslizando desde medio tono abajo, sin levantar el dedo): en
+  // cada cuerda, cada dedo toca medio tono por debajo de su traste y desliza a él (1: x-1→x, 2: x→x+1…); de vuelta, 4-3-2-1
+  // deslizando desde medio tono arriba. Tope 100: a más velocidad el deslizamiento deja de oírse.
+  deslizProg: recorridoProgresivo('Deslizamientos (llega a cada nota desde medio tono)', (p, d, v) => {
+    const x = p + 1, g = (st, dedos, dir) => dedos.flatMap(fg => [n(st, x + fg - 1 - dir, d, { fg }), n(st, x + fg - 1, d, { fg, slide: true })]);
+    return v ? baja.flatMap(st => g(st, [4, 3, 2, 1], -1)) : sube.flatMap(st => g(st, COMBO, 1)); },
+    { max: 8, inicio: 5, plan: PLAN_HASTA(100, 2), extra: { title: 'Calentamiento' } }),
+  // G. Nota pedal (Guitar Player: volver a una nota fija entre las demás): en cada cuerda el dedo 1 hace de pedal
+  // (1-2-1-3-1-4-1-3) subiendo de la 6ª a la 1ª; de vuelta el pedal es el meñique (4-3-4-2-4-1-4-2), bajando a la 6ª.
+  pedalProg: recorridoProgresivo('Nota pedal (vuelve siempre al mismo dedo)', (p, d, v) => {
+    const P1 = [1, 2, 1, 3, 1, 4, 1, 3], P4 = [4, 3, 4, 2, 4, 1, 4, 2], g = (st, dd) => dd.map(fg => n(st, p + fg - 1, d, { fg }));
+    return v ? baja.flatMap(st => g(st, P4)) : sube.flatMap(st => g(st, P1)); },
+    { plan: PLAN_HASTA(130, 2), extra: { title: 'Calentamiento' } }),
 
   // 1. Cuerda a cuerda: sube de la 6ª a la 1ª con 1-2-3-4 y baja con 4-3-2-1.
   cuerda: base('Secuencia 1 · Cuerda a cuerda (1-2-3-4)', { items: ida(POS, C) }),
@@ -155,3 +231,8 @@ module.exports = {
   digitaciones: base('Spider básico · las 24 digitaciones del reto', { seguido: true, rotulo: 'Una vuelta por digitación, en el orden de los días del reto',
     items: DIGITACIONES.flatMap((d, i) => ida(POS, C, () => ({ cap: `DÍA ${i + 1}` }), d)) }),
 };
+
+// 12-06 (Alberto: "estos de calentamiento no se pueden llamar Spider… yo pondría simplemente Calentamiento"): las 9
+// secuencias del Calentamiento completo ya aprobadas salen con el título 'Calentamiento'; los 24 del Spider (spiderDxxProg)
+// y las versiones estáticas conservan el del reto del Spider.
+for (const k of ['diagonalProg', 'salto1Prog', 'dosCuerdasProg', 'ligAscProg', 'ligDescProg', 'paresProg', 'tresillosProg', 'salto2Prog', 'puaProg']) module.exports[k].title = 'Calentamiento';

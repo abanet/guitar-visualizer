@@ -11,7 +11,7 @@ function renderToneTrackInPage({ events, total }) {
   bus.connect(ctx.destination);
   const len = Math.floor(rate * 1.4), imp = ctx.createBuffer(2, len, rate);
   for (let ch = 0; ch < 2; ch++) { const d = imp.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
-  events.forEach(({ t, freq, glide, bend, vib, soft, ligs, mute, cut }) => {
+  events.forEach(({ t, freq, glide, bend, vib, soft, ligs, mute, cut, acc }) => {
     if (mute) {   // golpe apagado ("chk"): ráfaga de ruido muy corta, con algo de cuerpo grave
       const nb = ctx.createBuffer(1, Math.floor(rate * 0.05), rate), nd = nb.getChannelData(0);
       for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / nd.length, 3);
@@ -33,10 +33,13 @@ function renderToneTrackInPage({ events, total }) {
     for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * (1 - i / cd.length);
     const click = ctx.createBufferSource(); click.buffer = cb;
     const cf = ctx.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1500;
-    const cg = ctx.createGain(); cg.gain.value = soft ? 0.06 : 0.5;   // ligado: casi sin golpe de púa click.connect(cf); cf.connect(cg); cg.connect(sum); click.start(now);
+    const cg = ctx.createGain(); cg.gain.value = soft ? 0.06 : acc ? 1.1 : acc === false ? 0.3 : 0.5;   // ligado: casi sin golpe de púa click.connect(cf); cf.connect(cg); cg.connect(sum); click.start(now);
     const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.Q.value = 0.7;
     filt.frequency.setValueAtTime(Math.min(9000, freq * 10), now); filt.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 1.5), now + sustain);
-    const env = ctx.createGain(); env.gain.setValueAtTime(0, now); env.gain.linearRampToValueAtTime(soft ? 0.6 : 0.9, now + (soft ? 0.014 : 0.004));
+    const env = ctx.createGain(); env.gain.setValueAtTime(0, now); env.gain.linearRampToValueAtTime((soft ? 0.6 : 0.9) * (acc === false ? 0.4 : 1), now + (soft ? 0.014 : 0.004));
+    // acc (12-04, Alberto: en los tresillos de agudo a grave "me da la sensación de no haber tresillos"): con P.accSonoro
+    // el acento SUENA: la nota acentuada con golpe de púa fuerte y las demás más flojas (acc === false). Sin la opción,
+    // acc no viene en el evento y el sonido es el de siempre.
     if (cut) { env.gain.exponentialRampToValueAtTime(Math.max(0.002, 0.9 * Math.pow(0.001 / 0.9, cut / sustain)), now + cut); env.gain.linearRampToValueAtTime(0, now + cut + 0.03); }   // nota cortada (staccato del funk)
     else if (!ligs) env.gain.exponentialRampToValueAtTime(0.001, now + sustain);
     else { let t0 = now + 0.004, pk = 0.9; ligs.forEach(l => { const ta = now + l.at; env.gain.exponentialRampToValueAtTime(Math.max(0.002, pk * Math.pow(0.001 / pk, (ta - t0) / sustain)), ta); env.gain.linearRampToValueAtTime(0.42, ta + 0.015); t0 = ta + 0.015; pk = 0.42; }); env.gain.exponentialRampToValueAtTime(0.001, t0 + sustain); }   // pequeño realce al ligar, como el tirón del dedo

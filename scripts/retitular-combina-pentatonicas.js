@@ -5,7 +5,7 @@
  * Alberto (12-01): "No me gusta la palabra mezcla, sería más bien Combina. Ya he visto alguna lista que usa mezcla
  * y no me convence" → la serie nueva de escalas de blues se llama "Combina…" y los 42 ya publicados se igualan.
  *
- * Solo cambia el TÍTULO de cada idioma, y solo si empieza exactamente por el texto viejo (lo que no encaje, p. ej.
+ * Cambia el TÍTULO de cada idioma (solo si empieza exactamente por el texto viejo) y el verbo de la descripción (DESC) (lo que no encaje, p. ej.
  * un título retocado a mano en Studio, se salta y se avisa). Reenvía el snippet completo (descripción, etiquetas,
  * categoría, idiomas) tal como lo devuelve la API, para no borrar nada (gotcha de catalog-youtube-video.js); la
  * parte 'status' no se toca, así que la fecha de publicación y la privacidad quedan igual.
@@ -22,7 +22,9 @@ const path = require('path');
 
 const a = {};
 for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i]; if (k.startsWith('--')) a[k.slice(2)] = (process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) ? process.argv[++i] : true; }
-const DIR = path.join(os.homedir(), 'Downloads/BluesMayorG90bpm_ParaMezclaPentatonicas/MezclaPentatonicas');
+// 12-03: la carpeta se mudó de Descargas al disco externo (vídeos ya subidos); se busca primero en el disco.
+const DIR = [path.join('/Volumes/BanetMasa/CanalGuitarra/Generador vídeos Claude/Blues', 'BluesMayorG90bpm_ParaMezclaPentatonicas/MezclaPentatonicas'),
+  path.join(os.homedir(), 'Downloads/BluesMayorG90bpm_ParaMezclaPentatonicas/MezclaPentatonicas')].find((d) => fs.existsSync(d)) || '(disco BanetMasa sin montar)';
 const IDS = path.join(DIR, 'ids-mezcla.json');
 const HECHOS = path.join(DIR, 'retitular-combina.hechos.json');
 
@@ -36,6 +38,22 @@ const CAMBIOS = {
   it: ['Mescola la pentatonica maggiore e minore', 'Combina la pentatonica maggiore e minore'],
   de: ['Dur- und Moll-Pentatonik mischen', 'Dur- und Moll-Pentatonik kombinieren'],
 };
+// Descripción (Alberto 12-03: "sí, cambia descripción"): solo el verbo de la primera frase; en francés también "du
+// mélange des deux" del segundo párrafo. Lo demás de la descripción (enlaces, capítulos, etiquetas) no se toca.
+const DESC = {
+  es: [['Aprende a mezclar', 'Aprende a combinar']],
+  en: [['Learn to mix', 'Learn to combine']],
+  pt: [['Aprenda a misturar', 'Aprenda a combinar']],
+  fr: [['Apprends à mélanger', 'Apprends à combiner'], ['vient du mélange des deux', 'vient de la combinaison des deux']],
+  it: [['Impara a mescolare', 'Impara a combinare']],
+  de: [[' zu mischen,', ' zu kombinieren,']],
+};
+function nuevaDesc(l, d) {
+  if (!d || !DESC[l]) return null;
+  let n = d;
+  for (const [x, y] of DESC[l]) n = n.split(x).join(y);
+  return n === d ? null : n;
+}
 function nuevoTitulo(l, t) {
   const c = CAMBIOS[l];
   if (!c || !t || !t.startsWith(c[0])) return null;
@@ -56,6 +74,10 @@ async function main() {
     console.log(`${plan.length} vídeos · ${ok} títulos cambiarían · más largo ${max} car.\nEjemplo (${e.stem}):`);
     console.log(`  es: ${nuevoTitulo('es', e.title)}`);
     for (const [l, x] of Object.entries(e.localizations)) console.log(`  ${l}: ${nuevoTitulo(l, x.title)}`);
+    let nd = 0; for (const x of plan) { if (nuevaDesc('es', x.description)) nd++; for (const [l, y] of Object.entries(x.localizations)) if (nuevaDesc(l, y.description)) nd++; }
+    console.log(`Descripciones que cambiarían: ${nd} de ${plan.length * 6}. Ejemplo:`);
+    console.log('  es: ' + nuevaDesc('es', e.description).split('\n')[0]);
+    for (const [l, x] of Object.entries(e.localizations)) console.log(`  ${l}: ` + (nuevaDesc(l, x.description) || '(igual)').split('\n')[0]);
     return;
   }
 
@@ -73,21 +95,24 @@ async function main() {
   for (const v of vids) {
     if (hechos[v.id]) continue;
     const sn = v.snippet, loc = JSON.parse(JSON.stringify(v.localizations || {}));
-    const tEs = nuevoTitulo('es', sn.title);
+    const tEs = nuevoTitulo('es', sn.title), dEs = nuevaDesc('es', sn.description);
     const cambios = [];
-    if (tEs) cambios.push('es');
+    if (tEs || dEs) cambios.push('es');
     for (const l of Object.keys(loc)) {
-      const t = nuevoTitulo(l, loc[l].title);
-      if (t) { loc[l].title = t; cambios.push(l); }
+      const t = nuevoTitulo(l, loc[l].title), d = nuevaDesc(l, loc[l].description);
+      if (d) loc[l].description = d;
+      if (t) loc[l].title = t;
+      if (t || d) cambios.push(l);
       else if (l !== 'es' && !loc[l].title.startsWith(CAMBIOS[l] ? CAMBIOS[l][1] : '\u0000')) console.log(`  ${v.id} ${l} no encaja, se deja: ${loc[l].title}`);
     }
     // La localización 'es' (si existe) repite el título por defecto: se iguala para que no quede el viejo.
     if (loc.es && tEs) loc.es.title = tEs;
+    if (loc.es && dEs) loc.es.description = dEs;
     if (!cambios.length) { console.log(`  ${v.id} sin nada que cambiar: ${sn.title}`); hechos[v.id] = 'ya'; continue; }
     if (a['dry-run']) { console.log(`[dry] ${v.id} [${cambios.join(' ')}] ${tEs || sn.title}`); n++; continue; }
     try {
       await yt.videos.update({ part: ['snippet', 'localizations'], requestBody: { id: v.id,
-        snippet: { title: tEs || sn.title, description: sn.description, tags: sn.tags || [], categoryId: sn.categoryId, defaultLanguage: sn.defaultLanguage || 'es', ...(sn.defaultAudioLanguage ? { defaultAudioLanguage: sn.defaultAudioLanguage } : {}) },
+        snippet: { title: tEs || sn.title, description: dEs || sn.description, tags: sn.tags || [], categoryId: sn.categoryId, defaultLanguage: sn.defaultLanguage || 'es', ...(sn.defaultAudioLanguage ? { defaultAudioLanguage: sn.defaultAudioLanguage } : {}) },
         localizations: loc } });
     } catch (e) {
       if (/quota/i.test(String(e.message))) { console.log('Cuota agotada: se sigue mañana (reanudable).'); break; }

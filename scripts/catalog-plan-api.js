@@ -44,7 +44,9 @@ async function main() {
   // Borradores recientes por título normalizado (12 páginas = 600 subidas; con 6 se quedaban fuera borradores antiguos tras subir 100 nuevos, 11-10).
   const porTitulo = new Map();
   let t;
-  for (let p = 0; p < 12; p++) {
+  // --paginas N (12-05): en TodoRitmos los borradores de lectura rítmica (subidos a mediados de noviembre) quedaban más
+  // allá de las 600 últimas subidas y se saltaban 17 sin aviso. Cada página cuesta 1 unidad.
+  for (let p = 0; p < Number(a.paginas || 12); p++) {
     const r = await yt.playlistItems.list({ part: ['snippet'], playlistId: ch.contentDetails.relatedPlaylists.uploads, maxResults: 50, pageToken: t });
     r.data.items.forEach((it) => { const k = norm(it.snippet.title); if (!porTitulo.has(k)) porTitulo.set(k, it.snippet.resourceId.videoId); });
     t = r.data.nextPageToken; if (!t) break;

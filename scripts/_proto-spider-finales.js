@@ -10,7 +10,8 @@ const { execFileSync } = require('child_process');
 const { renderGuitarTrack } = require('./lib/_proto-guitar-ks');
 
 const args = {}; for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) args[process.argv[i].slice(2)] = process.argv[i + 1];
-const D = require('./_proto-spider-data.js'), P = D[args.frase];
+// --datos (12-05, estudios de sweep): otros datos del motor de técnica; por defecto, los del Spider.
+const D = require(args.datos ? path.resolve(args.datos) : './_proto-spider-data.js'), P = D[args.frase];
 const OUT = path.resolve(args.out || path.join(os.homedir(), 'guitar-visualizer-assets/spider/videos/finales-demo'));
 const FPS = 25, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'finales-'));
 fs.mkdirSync(OUT, { recursive: true });
@@ -25,7 +26,17 @@ const ff = (...a) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...a]);
   // MIDE: el último cambio grande de imagen en los 8 s finales es el salto de la cola a la posición inicial.
   const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', String(dur - 8), '-i', args.video, '-vf', 'fps=25,scale=160:90,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 }), NPX = 160 * 90;
   let salto = -1; for (let k = 1; k < raw.length / NPX; k++) { let d = 0; for (let q = 0; q < NPX; q++) d += Math.abs(raw[k * NPX + q] - raw[(k - 1) * NPX + q]); if (d > 20000) salto = k; }
-  const finToca = dur - 8 + salto / 25 - 0.12;
+  // 12-04 (Alberto: "atento a que el ejercicio haya terminado y no se deje una nota colgando"): el -0,12 s de antes se
+  // comía la última nota (una semicorchea a 130 dura 0,115 s). Ahora manda el fin CALCULADO por el motor
+  // (--fin, de _proto-tecnica.js --solo-tiempos) y la medida solo lo comprueba; sin --fin, el salto medido tal cual.
+  // Comprobado en Spider01: a 25 fps el salto a la cola puede verse un fotograma antes del instante calculado, así que se
+  // corta 0,06 s antes del primero de los dos (la última nota sigue sonando: el audio original continúa bajo el final).
+  const medido = dur - 8 + salto / 25; let finToca = (args.fin ? Math.min(+args.fin, medido) : medido) - 0.06;
+  if (args.fin && Math.abs(medido - +args.fin) > 0.1) { console.error(`AVISO: fin calculado ${(+args.fin).toFixed(3)} y medido ${medido.toFixed(3)} no cuadran`); process.exit(2); }
+  // --sin-respiro <pulsos> (12-05, sweep): los estudios acaban cada vuelta con compases vacíos (el respiro, con el aviso
+  // de tempo); en la última vuelta sobran, y el final entraba ~5 s después de la última nota. Se adelanta el corte esos
+  // pulsos al último tempo (la última nota larga ya ha sonado entera).
+  if (args['sin-respiro']) { const lastBpm = P.plan ? P.plan[P.plan.length - 1].bpm : 0; if (!lastBpm) throw new Error('--sin-respiro necesita P.plan'); finToca -= +args['sin-respiro'] * 60 / lastBpm; }
   console.log('fin de lo tocado', finToca.toFixed(2), 's de', dur.toFixed(2));
   const pre = path.join(tmp, 'pre.mp4'), basePng = path.join(tmp, 'base.png');
   ff('-ss', String(finToca - 4), '-i', args.video, '-t', '4', '-vf', 'fps=25,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-c:a', 'aac', '-ar', '44100', '-ac', '2', pre);
@@ -34,15 +45,15 @@ const ff = (...a) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...a]);
   // Bolas de la última posición tocada (como dedosPos de _proto-tecnica.js).
   const V = P.vueltas[P.vueltas.length - 1].filter(it => !it.r), lastPos = V[V.length - 1].pos, seen = new Set();
   const balls = V.filter(it => it.pos === lastPos).filter(it => !seen.has(it.s + ':' + it.f) && seen.add(it.s + ':' + it.f)).map(it => ({ s: it.s, f: it.f, label: String(it.fg) }));
-  const frets = P.vueltas.flatMap(v => v.filter(it => !it.r).map(it => it.f)), fretMin = Math.max(1, Math.min(...frets) - 1), fretMax = Math.max(...frets) + 1;
+  const frets = P.vueltas.flatMap(v => v.filter(it => !it.r).map(it => it.f)), fretMin = P.fretMin || Math.max(1, Math.min(...frets) - 1), fretMax = P.fretMax || Math.max(...frets) + 1;   // mástil fijo de los datos (sweep), si lo traen
 
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   await page.goto('file://' + path.join(__dirname, 'lib', '_proto-tecnica-frame.html'));
-  await page.evaluate(d => render(d), { title: 'Spider · reto anual de calentamiento', subtitle: P.name, fretMin, fretMax, notes: [], badges: false });
+  await page.evaluate(d => render(d), { title: P.title || 'Spider · reto anual de calentamiento', subtitle: P.name, fretMin, fretMax, notes: [], badges: false });
   await page.addScriptTag({ path: path.join(__dirname, 'lib', 'spider-finales.js') });
   await page.evaluate(g => FINAL.prepara(g), { balls, seq: +args.seq, fretMin, fretMax, img: 'data:image/png;base64,' + fs.readFileSync(basePng).toString('base64'),
-    banner: ['¡CALENTAMIENTO COMPLETADO!', `Secuencia ${args.seq} · Apunta tu tempo limpio en el PDF`] });
+    banner: [args.titulo || '¡CALENTAMIENTO COMPLETADO!', args.letrero || `Secuencia ${args.seq} · Apunta tu tempo limpio en el PDF`] });   // --titulo/--letrero (12-04): los 24 del Spider dicen su día y su digitación
   const lista = args.solo ? args.solo.split(',') : await page.evaluate(() => FINAL.lista);
   const hechos = [];
   for (const [k, n] of lista.entries()) {
