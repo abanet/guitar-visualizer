@@ -14,6 +14,7 @@
  * Uso:
  *   node scripts/make-arpeggio-change-sessions.js --xml-dir <carpeta con <Nombre>-<K>.XML> \
  *     [--keys C,G,…] [--forms E,D,C,A,G] [--ciclo 4] [--out <carpeta>] [--libreria <libreria.json completa>]
+ *     [--destino IV|V]   acorde al que se cambia desde el I7 (por defecto IV, la serie I7-IV7; V para I7-V7)
  * Deja <out>/<K>/<Nombre>-<K>_Forma<X>.json (una carpeta por tonalidad, porque el audio va por tonalidad).
  */
 const { chromium } = require('playwright');
@@ -41,6 +42,16 @@ const tilde = (p) => path.resolve(String(p).replace(/^~/, os.homedir()));
   const out = tilde(a.out || path.join(xmlDir, 'sesiones'));
   const forms = String(a.forms || 'E,D,C,A,G').split(',');
   const keysWanted = a.keys ? String(a.keys).split(',') : null;
+  // Acorde de destino (Alberto 12-08: serie I7-V7 con el mismo formato que la I7-IV7). Semitonos sobre la tónica y
+  // forma CAGED del destino en la MISMA ZONA del mástil que la del I7 (ver ivForm más abajo). Para el V es la tabla
+  // inversa de la del IV, porque el I es el IV de su V: C→G, A→E, G→D, E→C, D→A (C7 forma C en trastes 0-3 → G7
+  // forma G en 0-3; C7 forma A en el 3 → G7 forma E en el 3).
+  const DESTINOS = {
+    IV: { semitonos: 5, formas: { C: 'E', A: 'D', G: 'C', E: 'A', D: 'G' } },
+    V: { semitonos: 7, formas: { C: 'G', A: 'E', G: 'D', E: 'C', D: 'A' } },
+  };
+  const destino = DESTINOS[String(a.destino || 'IV').toUpperCase()];
+  if (!destino) { console.error('--destino tiene que ser IV o V'); process.exit(1); }
   const lib = JSON.parse(fs.readFileSync(tilde(a.libreria || LIBRERIA), 'utf8'));
   if (!lib.entries || !lib.entries.some((e) => e.notes)) { console.error('--libreria no trae formas con notas'); process.exit(1); }
 
@@ -64,7 +75,7 @@ const tilde = (p) => path.resolve(String(p).replace(/^~/, os.homedir()));
       // seguía colocando los arpegios del primero (10-26: las 12 tonalidades salían con A7-D7, los ciclos
       // ya convertidos a 'custom' sobreviven a loadXML). Recargar cuesta ~1 s y quita cualquier arrastre.
       await page.goto(appUrl);
-      const res = await page.evaluate(async ({ xmlText, name, form, ciclo, tonica }) => {
+      const res = await page.evaluate(async ({ xmlText, name, form, ciclo, tonica, destino }) => {
         // loadXML lee con FileReader (asíncrono). Esperar a que `cycles` tenga contenido NO basta: desde la
         // segunda tonalidad ya lo tiene, el del XML anterior, y las sesiones salían con los acordes de otra
         // tonalidad (10-26: las de C traían A7-D7). Se vacía el rótulo "N compases" (#t3), que loadXML
@@ -89,8 +100,9 @@ const tilde = (p) => path.resolve(String(p).replace(/^~/, os.homedir()));
         // posiciones"): la elección "más cercana" acertaba en C/A/G/E pero con el I7 en Forma D llevaba el IV7 a la
         // Forma E, tres trastes más arriba (A7 en 6-10, D7 en 9-13), en las 12 tonalidades. En una misma zona del
         // mástil las formas CAGED del I y del IV van siempre así: C→E, A→D, G→C, E→A, D→G.
-        const ivForm = { C: 'E', A: 'D', G: 'C', E: 'A', D: 'G' }[form];
-        ashPosOverride = { [noteToSt(tonica) + '|7']: form, [(noteToSt(tonica) + 5) % 12 + '|7']: ivForm };
+        // (Con --destino V vale lo mismo para el V7, con su propia tabla: ver DESTINOS.)
+        const ivForm = destino.formas[form];
+        ashPosOverride = { [noteToSt(tonica) + '|7']: form, [(noteToSt(tonica) + destino.semitonos) % 12 + '|7']: ivForm };
         // La forma manual de la app (ashPoolForChord) fija la octava de la Librería: con el IV7 forzado salía a veces
         // una octava lejos del I7 (D7 en 11-15 y G7 en 0-3). Aquí, solo para este generador (la app no cambia), la
         // forma forzada entra con sus variantes de ±1 octava y la optimización global elige la más cercana.
@@ -104,7 +116,7 @@ const tilde = (p) => path.resolve(String(p).replace(/^~/, os.homedir()));
         const s = buildSession();
         delete s.library; // la Librería ya no hace falta: los fotogramas van en la sesión
         return { s, status: document.getElementById('ashSendStatus')?.textContent || '' };
-      }, { xmlText, name: f, form, ciclo: parseInt(a.ciclo || 4, 10), tonica: key.replace(/s$/, '#') });
+      }, { xmlText, name: f, form, ciclo: parseInt(a.ciclo || 4, 10), tonica: key.replace(/s$/, '#'), destino });
       // Comprobación: el primer arpegio de la sesión tiene que ser el acorde I de la tonalidad del fichero.
       const tonica = key.replace(/s$/, '#');
       const primero = (JSON.stringify(res.s).match(/"name":"([A-G][#b]?)7 arpegio/) || [])[1];

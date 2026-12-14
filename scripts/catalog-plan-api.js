@@ -28,6 +28,10 @@ for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i]; if (k
 const root = path.resolve(__dirname, '..');
 const planPath = path.resolve(a.plan);
 const hechosPath = planPath.replace(/\.json$/, '') + '.hechos.json';
+// 12-10: si la cuota se acaba A MITAD de un vídeo, el título ya ha cambiado y al día siguiente el borrador no se
+// encontraba por su nombre de subida: se saltaba en silencio como "aún no subido" (pasó con el I7-V7 A Forma E, que quedó
+// sin su lista de tonalidad). Ahora el id se apunta en <plan>.amedias.json y se retoma; las listas se comprueban antes.
+const amediasPath = planPath.replace(/\.json$/, '') + '.amedias.json';
 const norm = (s) => s.replace(/\.mp4$/i, '').replace(/[_\-–]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 // Nombre con que se subió (sin .mp4). Por defecto, el del fichero del plan; los I7-IV7 llevan sufijo de serie.
 const nombreSubida = a['nombre-subida'] ? eval(a['nombre-subida']) : (e) => path.basename(e.file || e.stem);
@@ -36,6 +40,8 @@ const ESCAPARATE = /\(arriba\)$/;   // listas que se ordenan a mano (escaparates
 async function main() {
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
   const hechos = fs.existsSync(hechosPath) ? JSON.parse(fs.readFileSync(hechosPath, 'utf8')) : {};
+  const amedias = fs.existsSync(amediasPath) ? JSON.parse(fs.readFileSync(amediasPath, 'utf8')) : {};
+  const guardaAmedias = () => fs.writeFileSync(amediasPath, JSON.stringify(amedias, null, 1));
   const auth = await loadOAuthClient(path.join(root, 'scripts/lib/youtube-oauth-client.json'), path.resolve(a.token || path.join(root, 'scripts/.youtube-token.json')));
   const yt = google.youtube({ version: 'v3', auth });
   const ch = (await yt.channels.list({ part: ['contentDetails', 'snippet'], mine: true })).data.items[0];
@@ -71,10 +77,13 @@ async function main() {
   for (const e of cola) {
     if (a.max && n >= Number(a.max)) break;
     const clave = e.stem + (e.serie ? '|' + e.serie : '');
-    const id = porTitulo.get(norm(nombreSubida(e)));
+    const retoma = amedias[clave] && amedias[clave].id;
+    const id = retoma || porTitulo.get(norm(nombreSubida(e)));
     if (!id) continue;   // aún no subido
+    if (retoma) console.log(`  ↻ retomo ${id} ${e.stem} (quedó a medias por la cuota)`);
     const nombresListas = (e.listas || []).filter((l) => l && !ESCAPARATE.test(l));
     if (a['dry-run']) { console.log(`[dry] ${id} ${e.title} → ${nombresListas.join(' + ')} · ${e.publishAtUTC}`); n++; continue; }
+    amedias[clave] = { id }; guardaAmedias();   // se borra al acabar bien
     try {
       const ids = []; for (const l of nombresListas) ids.push(await lista(l));
       const url = ids[0] ? `https://www.youtube.com/playlist?list=${ids[0]}` : '';
@@ -90,12 +99,16 @@ async function main() {
       const thumb = e.thumb || (a.miniatura ? eval(a.miniatura)(e) : undefined);
       if (thumb && fs.existsSync(thumb)) await yt.thumbnails.set({ videoId: id, media: { mimeType: 'image/jpeg', body: fs.createReadStream(thumb) } });
       else console.log(`  ! sin miniatura: ${thumb}`);
-      for (const pid of ids) await yt.playlistItems.insert({ part: ['snippet'], requestBody: { snippet: { playlistId: pid, resourceId: { kind: 'youtube#video', videoId: id } } } });
+      for (const pid of ids) {
+        if (retoma && (await yt.playlistItems.list({ part: ['id'], playlistId: pid, videoId: id })).data.items.length) continue;   // ya estaba
+        await yt.playlistItems.insert({ part: ['snippet'], requestBody: { snippet: { playlistId: pid, resourceId: { kind: 'youtube#video', videoId: id } } } });
+      }
     } catch (err) {
       if (/quota/i.test(String(err.message))) { console.log('Cuota agotada: se sigue mañana.'); break; }
       console.log(`  ERROR ${id} ${e.stem}: ${err.message}`); continue;
     }
     hechos[clave] = { id, at: new Date().toISOString() }; n++;
+    delete amedias[clave]; guardaAmedias();
     fs.writeFileSync(hechosPath, JSON.stringify(hechos, null, 1));
     if (e.feed) feed.push(`${id} ${e.title}`);
     console.log(`✓ ${n} ${id} ${e.title} · ${e.publishAtUTC}`);

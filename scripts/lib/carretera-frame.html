@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<!--
+  Fotograma de "tema-carretera.js" (12-14). Alberto: "un vídeo en el que se visualicen los acordes que van sonando…
+  algo que sirva para practicar sobre el tema sabiendo el acorde que suena en cada momento… más visual, espectacular
+  y práctico". Eligió la CARRETERA de acordes + el ACORDE GRANDE con su forma, y también la CAPA PARA IMPROVISAR
+  ("cuanto más práctico mejor"). init(song) una vez; draw(q) en cada fotograma (q = negras desde el compás 1).
+-->
+<style>
+  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; background: #0b0d14; font-family: Arial, Helvetica, sans-serif; color: #fff; }
+  body { background: radial-gradient(1200px 600px at 30% 20%, #1a2035 0%, #0b0d14 60%), #0b0d14; }
+  #top { position: absolute; left: 40px; right: 40px; top: 16px; height: 46px; display: flex; align-items: baseline; gap: 18px; }
+  #titulo { font: 700 36px Arial; color: #9ec1ff; text-shadow: 0 0 18px rgba(120,160,255,.5); }
+  #sub { font: 700 18px Arial; color: rgba(255,255,255,.55); }
+  #info { margin-left: auto; font: 700 20px Arial; color: #e2b34f; display: flex; align-items: center; gap: 16px; }
+  /* Tonalidad bien visible (Alberto, 12-14) */
+  #ton { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 12px; border-radius: 12px; background: rgba(229,57,53,.14); border: 1px solid rgba(255,90,100,.4); }
+  #ton i { width: 20px; height: 20px; border-radius: 50%; border: 4px solid #ff5a64; box-sizing: border-box; }
+  #ton small { font: 700 11px Arial; letter-spacing: .2em; color: rgba(255,255,255,.5); display: block; } #ton b { font: 700 28px Arial; color: #fff; line-height: 30px; }
+  /* Estructura del tema (12-14, Alberto: "me gustaría que se viera la estructura del tema") */
+  #estTxt { position: absolute; left: 40px; right: 40px; top: 68px; height: 24px; font: 700 17px Arial; letter-spacing: .06em; color: rgba(255,255,255,.55); display: flex; }
+  #estTxt b { color: #fff; } #estTxt em { font-style: normal; } #estTxt span { margin-left: auto; }
+  #est { position: absolute; left: 40px; top: 96px; width: 1520px; height: 44px; }
+  .vu { position: absolute; top: 0; height: 44px; border-radius: 8px; overflow: hidden; display: flex; background: rgba(255,255,255,.05); }
+  .vu .pt { height: 100%; opacity: .32; border-right: 2px solid rgba(11,13,20,.8); box-sizing: border-box; }
+  .vu .pt:last-child { border-right: 0; }
+  .vu .vn { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font: 700 17px Arial; color: rgba(255,255,255,.75); text-shadow: 0 1px 4px #000; }
+  .vu.hecha .pt { opacity: .6; } .vu.on { outline: 3px solid #fff; box-shadow: 0 0 22px rgba(255,255,255,.45); } .vu.on .pt { opacity: .55; }
+  .vu.on .pt.on { opacity: 1; }
+  #estCab { position: absolute; top: -6px; width: 4px; height: 56px; border-radius: 2px; background: #fff; box-shadow: 0 0 12px #fff; }
+  /* Acorde grande */
+  #ahora { position: absolute; left: 40px; top: 160px; width: 480px; height: 426px; border-radius: 22px; background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.08); }
+  .lbl { position: absolute; left: 24px; top: 16px; font: 700 15px Arial; letter-spacing: .18em; color: rgba(255,255,255,.45); }
+  #nombre { position: absolute; left: 20px; top: 40px; font: 700 150px Arial; line-height: 170px; white-space: nowrap; letter-spacing: -3px; }
+  #nombre small { font-size: 78px; letter-spacing: 0; }
+  #diag { position: absolute; right: 18px; top: 112px; width: 200px; height: 250px; }
+  #pulsos { position: absolute; left: 26px; top: 236px; display: flex; gap: 12px; }
+  #pulsos b { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); }
+  #pulsos b.on { background: #fff; border-color: #fff; box-shadow: 0 0 18px #fff; }
+  #pulsos b.uno.on { background: #ff4d5e; border-color: #ff4d5e; box-shadow: 0 0 20px #ff4d5e; }
+  #sig { position: absolute; left: 26px; top: 290px; width: 240px; font: 700 24px Arial; line-height: 34px; color: rgba(255,255,255,.6); }
+  #sig b { font-size: 40px; color: #fff; } #sig em { display: block; font-style: normal; color: #e2b34f; font-size: 30px; }
+  #sig.cerca em { color: #ffd640; text-shadow: 0 0 12px rgba(255,214,64,.7); }
+  #entrada { position: absolute; left: 40px; top: 160px; width: 480px; height: 426px; display: none; align-items: center; justify-content: center; flex-direction: column; }
+  #entrada b { font: 700 200px Arial; color: #ffd640; text-shadow: 0 0 40px rgba(255,214,64,.6); line-height: 1; }
+  #entrada span { font: 700 26px Arial; color: rgba(255,255,255,.6); margin-top: 12px; }
+  /* Capa para improvisar: mástil grande con el nombre de cada nota; intervalo en un circulito pequeño (12-14) */
+  #impro { position: absolute; left: 540px; top: 160px; width: 1020px; height: 426px; border-radius: 22px; background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.08); }
+  #escNom { position: absolute; left: 24px; top: 40px; font: 700 26px Arial; color: #fff; white-space: nowrap; }
+  #escNom em { font-style: normal; color: #c58bff; }
+  #escNota { position: absolute; left: 24px; top: 76px; font: 700 17px Arial; color: rgba(255,255,255,.55); white-space: nowrap; }
+  #escNota em { font-style: normal; color: #c58bff; }
+  #notas { position: absolute; right: 20px; top: 16px; display: flex; gap: 6px; }
+  #notas .n { width: 50px; height: 46px; border-radius: 9px; border: 2px solid rgba(255,255,255,.18); display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 19px Arial; color: rgba(255,255,255,.55); box-sizing: border-box; }
+  #notas .n small { font: 700 11px Arial; color: rgba(255,255,255,.4); }
+  #notas .n.on { color: #fff; } #notas .n.on small { color: rgba(255,255,255,.85); }
+  #notas .n.nueva { box-shadow: 0 0 14px rgba(197,139,255,.8); }
+  #mastil { position: absolute; left: 6px; top: 104px; width: 1008px; height: 316px; overflow: visible; }
+  /* Carretera */
+  #via { position: absolute; left: 0; right: 0; top: 600px; height: 272px; overflow: hidden; }
+  #carril { position: absolute; left: 0; right: 0; top: 64px; height: 180px; background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.07)); border-top: 2px solid rgba(255,255,255,.08); border-bottom: 2px solid rgba(255,255,255,.08); }
+  #bloques, #marcas, #secs { position: absolute; left: 0; top: 0; }
+  .sec { position: absolute; top: 4px; height: 26px; border-radius: 6px; box-sizing: border-box; padding: 0 10px; font: 700 15px Arial; line-height: 26px; letter-spacing: .14em; color: #fff; white-space: nowrap; overflow: hidden; }
+  .blq { position: absolute; top: 72px; height: 164px; border-radius: 16px; box-sizing: border-box; padding: 10px 14px; overflow: hidden; display: flex; gap: 10px; }
+  .blq .nm { font: 700 46px Arial; color: #fff; white-space: nowrap; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .blq svg { flex: none; }
+  .blq.on { box-shadow: 0 0 34px var(--c); border-color: #fff !important; }
+  .blq.pasado { opacity: .28; }
+  .bar { position: absolute; top: 56px; width: 2px; height: 196px; background: rgba(255,255,255,.22); }
+  .bar span { position: absolute; top: -22px; left: 6px; font: 700 14px Arial; color: rgba(255,255,255,.45); }
+  .tick { position: absolute; top: 64px; width: 2px; height: 8px; background: rgba(255,255,255,.25); }
+  #cabezal { position: absolute; top: 36px; width: 6px; height: 222px; border-radius: 3px; background: #fff; box-shadow: 0 0 18px #fff, 0 0 40px rgba(255,255,255,.6); }
+  #cabezal.golpe { box-shadow: 0 0 30px #ff4d5e, 0 0 70px rgba(255,77,94,.8); background: #ffd0d5; }
+  #firma { position: absolute; right: 40px; bottom: 8px; font: 700 15px Arial; color: rgba(255,255,255,.75); }
+</style></head>
+<body>
+<div id="top"><div id="titulo"></div><div id="sub"></div><div id="info"></div></div>
+<div id="estTxt"></div><div id="est"></div>
+<div id="ahora"><div class="lbl">SUENA</div><div id="nombre"></div><svg id="diag" viewBox="0 0 200 250"></svg><div id="pulsos"></div><div id="sig"></div></div>
+<div id="entrada"><b></b><span>prepárate</span></div>
+<div id="impro"><div class="lbl">PARA IMPROVISAR</div><div id="escNom"></div><div id="escNota"></div><div id="notas"></div><svg id="mastil" viewBox="0 0 1008 316"></svg></div>
+<div id="via"><div id="carril"></div><div id="secs"></div><div id="marcas"></div><div id="bloques"></div><div id="cabezal"></div></div>
+<div id="firma">@banetmasa</div>
+<script src="tema-mastil.js"></script>
+<script>
+const NOM = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const NOMB = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const OPEN = [40, 45, 50, 55, 59, 64];                    // 6ª..1ª
+const bon = s => s.replace(/([A-G])b/g, '$1♭').replace(/([A-G])#/g, '$1♯');
+// Formas: [6ª..1ª], -1 = no se toca; las abiertas de siempre y, si no hay, cejilla de forma E o A.
+const FORMAS = { 'A': [-1,0,2,2,2,0], 'Am': [-1,0,2,2,1,0], 'A7': [-1,0,2,0,2,0], 'Am7': [-1,0,2,0,1,0], 'Amaj7': [-1,0,2,1,2,0],
+  'B7': [-1,2,1,2,0,2], 'C': [-1,3,2,0,1,0], 'C7': [-1,3,2,3,1,0], 'Cmaj7': [-1,3,2,0,0,0], 'D': [-1,-1,0,2,3,2], 'Dm': [-1,-1,0,2,3,1],
+  'D7': [-1,-1,0,2,1,2], 'Dm7': [-1,-1,0,2,1,1], 'Dmaj7': [-1,-1,0,2,2,2], 'E': [0,2,2,1,0,0], 'Em': [0,2,2,0,0,0], 'E7': [0,2,0,1,0,0],
+  'Em7': [0,2,0,0,0,0], 'F': [1,3,3,2,1,1], 'Fmaj7': [-1,-1,3,2,1,0], 'G': [3,2,0,0,0,3], 'G7': [3,2,0,0,0,1], 'Gmaj7': [3,2,0,0,0,2] };
+const PCOF = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function parse(c) { const m = c.match(/^([A-G])([b#]?)(.*)$/); const r = (PCOF[m[1]] + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0) + 12) % 12, q = m[3];
+  const men = /^m(?!aj)/.test(q), dim = /dim|°|m7b5/.test(q); const iv = dim ? [0, 3, 6] : men ? [0, 3, 7] : [0, 4, 7];
+  if (/maj7/i.test(q)) iv.push(11); else if (/7/.test(q)) iv.push(/dim7|°7/.test(q) ? 9 : 10); else if (/6/.test(q)) iv.push(9);
+  return { raiz: r, q, men, iv, tonos: iv.map(i => (r + i) % 12) }; }
+function forma(c) {
+  const k = bon(c).replace(/♯/g, '#').replace(/♭/g, 'b'); if (FORMAS[k]) return FORMAS[k];
+  const a = parse(c), tipo = a.men ? (a.iv[3] === 10 ? 'm7' : 'm') : a.iv[3] === 10 ? '7' : a.iv[3] === 11 ? 'maj7' : '';
+  const fE = (a.raiz - 4 + 12) % 12 || 12, fA = (a.raiz - 9 + 12) % 12 || 12;   // cejilla forma E (raíz en 6ª) o A (en 5ª)
+  const E = { '': [0,2,2,1,0,0], m: [0,2,2,0,0,0], '7': [0,2,0,1,0,0], m7: [0,2,0,0,0,0], maj7: [0,-1,1,1,0,-1] }, A = { '': [-1,0,2,2,2,0], m: [-1,0,2,2,1,0], '7': [-1,0,2,0,2,0], m7: [-1,0,2,0,1,0], maj7: [-1,0,2,1,2,0] };
+  return fE <= fA ? E[tipo].map(x => x < 0 ? -1 : x + fE) : A[tipo].map(x => x < 0 ? -1 : x + fA);
+}
+// Diagrama de acorde (vertical, 1ª cuerda a la derecha). w×h del área.
+function diagrama(c, w, h, color, conNotas) {
+  const f = forma(c), usadas = f.filter(x => x > 0), min = Math.min(...usadas, 99), max = Math.max(...usadas, 0);
+  const desde = max <= 4 ? 1 : min, nT = Math.max(4, max - desde + 1), x0 = w * .14, x1 = w * .9, y0 = h * .16, y1 = h * .94;
+  const dx = (x1 - x0) / 5, dy = (y1 - y0) / nT, r = Math.min(dx, dy) * .36; let s = '';
+  for (let i = 0; i <= nT; i++) s += `<line x1="${x0}" x2="${x1}" y1="${y0 + i * dy}" y2="${y0 + i * dy}" stroke="rgba(255,255,255,${i === 0 && desde === 1 ? .95 : .35})" stroke-width="${i === 0 && desde === 1 ? h * .022 : 1.5}"/>`;
+  for (let i = 0; i < 6; i++) s += `<line x1="${x0 + i * dx}" x2="${x0 + i * dx}" y1="${y0}" y2="${y1}" stroke="rgba(255,255,255,.45)" stroke-width="${1 + (5 - i) * .35}"/>`;
+  if (desde > 1) s += `<text x="${x0 - 8}" y="${y0 + dy * .62}" text-anchor="end" font-size="${dy * .42}" font-weight="700" fill="rgba(255,255,255,.7)">${desde}</text>`;
+  // cejilla: el traste más bajo pisado en 1ª y en otra cuerda grave
+  const ceja = f[5] > 0 && f.filter(x => x === f[5]).length >= 3 && f[5] === min ? f[5] : 0;
+  if (ceja) { const i0 = f.findIndex(x => x === ceja); s += `<rect x="${x0 + i0 * dx - r}" y="${y0 + (ceja - desde + .5) * dy - r * .8}" width="${(5 - i0) * dx + 2 * r}" height="${r * 1.6}" rx="${r * .8}" fill="${color}"/>`; }
+  const a = parse(c);
+  f.forEach((fr, i) => { const x = x0 + i * dx;
+    if (fr < 0) s += `<text x="${x}" y="${y0 - h * .035}" text-anchor="middle" font-size="${h * .07}" font-weight="700" fill="rgba(255,255,255,.5)">×</text>`;
+    else { const pc = (OPEN[i] + fr) % 12, raiz = pc === a.raiz, y = fr === 0 ? y0 - h * .055 : y0 + (fr - desde + .5) * dy;
+      if (fr === 0) s += `<circle cx="${x}" cy="${y}" r="${r * .62}" fill="none" stroke="${raiz ? '#ff4d5e' : 'rgba(255,255,255,.8)'}" stroke-width="${raiz ? 3 : 2}"/>`;
+      else s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${raiz ? '#ff4d5e' : color}" stroke="#fff" stroke-width="${conNotas ? 2 : 1}"/>`;
+      if (conNotas && fr > 0) s += `<text x="${x}" y="${y + r * .38}" text-anchor="middle" font-size="${r * 1.05}" font-weight="700" fill="#fff">${NOM[pc]}</text>`; } });
+  return s;
+}
+const color = c => { const r = parse(c).raiz; return `hsl(${(r * 210) % 360}, 68%, ${parse(c).men ? 46 : 52}%)`; };
+
+// Color por tipo de sección (el nombre manda; lo desconocido, azul)
+const SECCOL = { estrofa: '#3f7bff', verso: '#3f7bff', vuelta: '#3f7bff', estribillo: '#ff7043', coro: '#ff7043', puente: '#a45cff', enlace: '#d9a12c',
+  intro: '#22b59a', final: '#7d879c', coda: '#7d879c', solo: '#e0457b' };
+const secCol = n => SECCOL[n.toLowerCase().replace(/\s*\d+$/, '')] || '#3f7bff';
+let S, PXQ, X0 = 220;
+function init(song) {
+  S = song; PXQ = 330 / S.compasQ;
+  document.getElementById('titulo').textContent = S.titulo; document.getElementById('sub').textContent = S.subtitulo || '';
+  document.getElementById('info').innerHTML = `<div id="ton"><i></i><div><small>TONALIDAD</small><b>${S.tonalidadLarga}</b></div></div>${S.bpm} bpm · ${S.compasTxt}`;
+  document.getElementById('pulsos').innerHTML = Array.from({ length: S.pulsosCompas }, (_, i) => `<b class="${i ? '' : 'uno'}"></b>`).join('');
+  document.getElementById('bloques').innerHTML = S.eventos.map((e, i) => { const w = e.dur * PXQ - 8, c = color(e.c);
+    return `<div class="blq" id="b${i}" style="left:${e.ini * PXQ + 4}px;width:${w}px;background:linear-gradient(160deg, ${c}, rgba(0,0,0,.25)), ${c};border:2px solid rgba(255,255,255,.25);--c:${c}"><div class="nm">${bon(e.c)}</div>${w > 190 ? `<svg width="96" height="150" viewBox="0 0 96 150">${diagrama(e.c, 96, 150, 'rgba(255,255,255,.92)')}</svg>` : ''}</div>`; }).join('');
+  let m = ''; for (let b = 0; b <= S.compases; b++) { m += `<div class="bar" style="left:${b * S.compasQ * PXQ}px">${b < S.compases ? `<span>${b + 1}</span>` : ''}</div>`;
+    for (let p = 1; p < S.pulsosCompas && b < S.compases; p++) m += `<div class="tick" style="left:${(b * S.compasQ + p * S.pulsoQ) * PXQ}px"></div>`; }
+  document.getElementById('marcas').innerHTML = m;
+  document.getElementById('cabezal').style.left = (X0 - 3) + 'px';
+  // Estructura: tira de vueltas (cada una con sus partes) a lo ancho y, en la carretera, la banda de cada parte
+  const E = S.estructura, kx = 1520 / S.compases;
+  document.getElementById('est').innerHTML = E.vueltas.map((v, i) => `<div class="vu" id="v${i}" style="left:${v.ini * kx + 2}px;width:${(v.fin - v.ini) * kx - 4}px">${
+    E.partes.filter(p => p.v === i).map(p => `<div class="pt" id="p${E.partes.indexOf(p)}" style="width:${100 * (p.fin - p.ini) / (v.fin - v.ini)}%;background:${secCol(p.nombre)}"></div>`).join('')}<div class="vn">${v.corto}</div></div>`).join('') + '<div id="estCab"></div>';
+  document.getElementById('secs').innerHTML = E.partes.map(p => `<div class="sec" style="left:${p.ini * S.compasQ * PXQ + 4}px;width:${(p.fin - p.ini) * S.compasQ * PXQ - 8}px;background:${secCol(p.nombre)}">${p.nombre.toUpperCase()}${E.vueltas[p.v].num ? ` · ${E.vueltas[p.v].num}` : ''}</div>`).join('');
+}
+function evEn(q) { let k = -1; for (let i = 0; i < S.eventos.length; i++) if (S.eventos[i].ini <= q + 1e-6) k = i; return k; }
+let ultimo = null;
+function draw(q) {
+  const off = X0 - q * PXQ; document.getElementById('bloques').style.transform = `translateX(${off}px)`; document.getElementById('marcas').style.transform = `translateX(${off}px)`; document.getElementById('secs').style.transform = `translateX(${off}px)`;
+  const entrada = q < 0, qq = Math.max(0, q), k = evEn(qq), e = S.eventos[k], sig = S.eventos[k + 1];
+  const pulsoAbs = Math.floor(q / S.pulsoQ + 1e-6), pulso = ((pulsoAbs % S.pulsosCompas) + S.pulsosCompas) % S.pulsosCompas, fase = q / S.pulsoQ - pulsoAbs;
+  document.querySelectorAll('#pulsos b').forEach((b, i) => b.classList.toggle('on', i === pulso));
+  document.getElementById('cabezal').classList.toggle('golpe', fase < .18);
+  document.getElementById('entrada').style.display = entrada ? 'flex' : 'none';
+  document.getElementById('ahora').style.visibility = entrada ? 'hidden' : 'visible';
+  if (entrada) document.querySelector('#entrada b').textContent = Math.ceil(-q / S.pulsoQ - 1e-6);
+  const comp = Math.floor(qq / S.compasQ + 1e-6) + 1, cb = qq / S.compasQ, E = S.estructura;
+  const vi = E.vueltas.findIndex(v => cb >= v.ini && cb < v.fin), pi = E.partes.findIndex(p => cb >= p.ini && cb < p.fin), P = E.partes[pi], V = E.vueltas[vi];
+  E.vueltas.forEach((v, i) => { const d = document.getElementById('v' + i); d.classList.toggle('on', i === vi); d.classList.toggle('hecha', i < vi); });
+  E.partes.forEach((p, i) => document.getElementById('p' + i).classList.toggle('on', i === pi));
+  document.getElementById('estCab').style.left = (Math.min(cb, S.compases) * 1520 / S.compases - 2) + 'px';
+  document.getElementById('estTxt').innerHTML = entrada ? '<b>ENTRADA</b>' : `${V ? `<b>${V.nombre.toUpperCase()}</b>${V.num ? `&nbsp;DE ${E.nVueltas}` : ''}` : ''}${P ? ` &nbsp;·&nbsp; <em style="color:${secCol(P.nombre)}">${P.nombre.toUpperCase()}</em> &nbsp;compás ${comp - P.ini} de ${P.fin - P.ini}` : ''}<span>COMPÁS ${comp} DE ${S.compases}</span>`;
+  S.eventos.forEach((x, i) => { const b = document.getElementById('b' + i); b.classList.toggle('on', i === k && !entrada); b.classList.toggle('pasado', i < k); });
+  // siguiente con cuenta atrás en pulsos
+  const sigEl = document.getElementById('sig');
+  if (sig) { const faltan = Math.ceil((sig.ini - q) / S.pulsoQ - 1e-6), cerca = faltan <= S.pulsosCompas; sigEl.className = cerca ? 'cerca' : '';
+    sigEl.innerHTML = `después <b>${bon(sig.c)}</b><em>${cerca ? 'en ' + faltan : '&nbsp;'}</em>`; } else sigEl.innerHTML = '';
+  // cuenta grande encima del bloque que llega (últimos pulsos del compás anterior)
+  if (e && ultimo !== k) { ultimo = k; pintaAcorde(e.c); }
+  if (entrada && ultimo !== 'ent') { ultimo = 'ent'; pintaAcorde(S.eventos[0].c); }
+  // Anticipación (Alberto, 12-14): en el último pulso (dos si el acorde dura un compás o más) aro blanco en las que se
+  // quedan y fantasmas de las que entran.
+  if (!entrada && e && sig) { const ven = Math.max(1, Math.min(2, Math.floor(e.dur / S.pulsoQ / 2))) * S.pulsoQ, cur = e.c + '|' + ((sig.ini - q) <= ven + 1e-6 ? sig.c : '');
+    if (cur !== claveMastil) pintaMastil(e.c, cur.split('|')[1] || null); }
+}
+let ESC = [], claveMastil = '';
+function pintaMastil(c, sigC) { claveMastil = c + '|' + (sigC || '');
+  document.getElementById('mastil').innerHTML = mastilSVG(Object.assign({ W: 1008, H: 316, xa: 58, xb: 996, ya: 36, yb: 266, R: 21 }, { esc: ESC, tonica: S.tonica, ac: parse(c), sig: sigC ? parse(sigC) : null, nom: NOM })); }
+function pintaAcorde(c) {
+  const a = parse(c), col = color(c), m = bon(c).match(/^([A-G][♯♭]?)(.*)$/);
+  const nm = document.getElementById('nombre'); nm.innerHTML = `${m[1]}<small>${m[2]}</small>`; nm.style.color = col; nm.style.textShadow = `0 0 40px ${col}`;
+  document.getElementById('diag').innerHTML = diagrama(c, 200, 250, col, true);
+  // Capa para improvisar: escala del tema; si el acorde trae una nota de fuera, se cambia la de al lado (violeta).
+  const esc = S.escala.slice(); let nueva = -1, nombre = S.escalaNombre, nota = S.escalaConsejo;
+  // Se cambia la vecina con la MISMA LETRA (C♯ sustituye a C, B a B♭), nunca la tónica: con A7 en Dm salía
+  // "C♯ en lugar de D" y desaparecía la D del mástil (12-14).
+  const LET = 'CDEFGAB', GR = { 0: 0, 3: 2, 4: 2, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
+  a.tonos.forEach((t, it) => { if (esc.includes(t)) return; const letra = LET[(LET.indexOf(c[0]) + (GR[a.iv[it]] || 0)) % 7];
+    const vec = esc.map((x, j) => j).filter(j => (esc[j] === (t + 11) % 12 || esc[j] === (t + 1) % 12) && !a.tonos.includes(esc[j]) && esc[j] !== S.tonica);
+    const j = vec.find(j => NOM[esc[j]][0] === letra || NOMB[esc[j]][0] === letra) ?? vec[0]; if (j !== undefined) { esc[j] = t; nueva = j; } });
+  if (nueva >= 0) { const rel = (esc[nueva] - S.tonica + 12) % 12;
+    nombre = S.modo === 'menor' ? (rel === 11 ? `${S.tonNom} menor armónica` : rel === 9 ? `${S.tonNom} dórico` : `${S.tonNom} menor con ${NOM[esc[nueva]]}`) : (rel === 10 ? `${S.tonNom} mixolidio` : rel === 6 ? `${S.tonNom} lidio` : `${S.tonNom} mayor con ${NOM[esc[nueva]]}`);
+    nota = `Sobre ${bon(c)}: <em>${NOM[esc[nueva]]}</em> en lugar de ${NOM[S.escala[nueva]]} (es nota del acorde)`; }
+  document.getElementById('escNom').innerHTML = `Escala: ${nombre}${nueva >= 0 ? ' <em>●</em>' : ''}`;
+  document.getElementById('escNota').innerHTML = nota;
+  const papel = pc => { const i = a.tonos.indexOf(pc); if (i < 0) return ''; const v = a.iv[i]; return { 0: 'R', 3: 'b3', 4: '3', 6: 'b5', 7: '5', 9: '6', 10: 'b7', 11: '7' }[v] || ''; };
+  const ord = esc.slice().sort((x, y) => ((x - S.tonica + 12) % 12) - ((y - S.tonica + 12) % 12));
+  document.getElementById('notas').innerHTML = ord.map(pc => { const on = a.tonos.includes(pc); return `<div class="n${on ? ' on' : ''}${pc === S.tonica ? ' ton' : ''}${esc.indexOf(pc) === nueva ? ' nueva' : ''}" style="${on ? `background:${pc === a.raiz ? 'rgba(229,57,53,.45)' : 'rgba(38,198,218,.5)'};border-color:rgba(255,255,255,.5)` : ''}${pc === S.tonica ? ';border-color:#ff4d5e' : ''}">${NOM[pc]}<small>${papel(pc) || '&nbsp;'}</small></div>`; }).join('');
+  ESC = esc; pintaMastil(c, null);
+}
+</script></body></html>

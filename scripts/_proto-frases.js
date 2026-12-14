@@ -18,14 +18,14 @@ const { promisify } = require('util');
 const execFileP = promisify(execFile);
 const { renderToneTrackInPage } = require('./lib/_proto-pluck-audio');
 const { renderGuitarTrack } = require('./lib/_proto-guitar-ks');
-const PHRASES = require('./_proto-frases-data');
+const PHRASES = { ...require('./_proto-frases-data'), ...require('./_proto-frases-mayor-data'), ...require('./_proto-frases-menor2-data'), ...require('./_proto-frases-turn-data') };   // + licks mayores (12-13) + menores por formas y turnarounds (12-14)
 
 const OPEN_MIDI = [40, 45, 50, 55, 59, 64];
 const NAMES_STD = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'], NAMES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const PENTA = [9, 0, 2, 4, 7];
 
 // Base: trozos de los renders a tempo fijo (2 compases de cuenta + música), uno por tempo.
-async function buildBacking(dir, tempos, lapBeats, tailBeats, out, formOff) {
+async function buildBacking(dir, tempos, lapBeats, tailBeats, out, formOff, seguido) {
   const files = fs.readdirSync(dir), sr = 44100, segs = [];
   const fileFor = bpm => { const f = files.find(x => new RegExp(`_Render_${bpm}\\.(aiff?|wav|m4a)$`, 'i').test(x)); if (!f) throw new Error(`Falta la base de ${bpm} bpm en ${dir}`); return path.join(dir, f); };
   let T = 0;
@@ -33,7 +33,9 @@ async function buildBacking(dir, tempos, lapBeats, tailBeats, out, formOff) {
   add(tempos[0], 0, 8, 0.008);
   // formOff (turnarounds, 11-01): las dos vueltas salen del mismo trozo del blues (p. ej. compases 9-12), para que la
   // frase caiga siempre en su sitio de la forma; el compás 12 (V) enlaza bien con el 9 (V).
-  if (formOff !== undefined) tempos.forEach((bpm, i) => { const last = i === tempos.length - 1, h = lapBeats / 2; add(bpm, 8 + formOff, h, 0.008); add(bpm, 8 + formOff, h + (last ? tailBeats : 0), last ? tailBeats * 60 / bpm : 0.008); });
+  // seguido (12-13): una sola vuelta por tempo, también con formOff.
+  if (formOff !== undefined && seguido) tempos.forEach((bpm, i) => { const last = i === tempos.length - 1; add(bpm, 8 + formOff, lapBeats + (last ? tailBeats : 0), last ? tailBeats * 60 / bpm : 0.008); });
+  else if (formOff !== undefined) tempos.forEach((bpm, i) => { const last = i === tempos.length - 1, h = lapBeats / 2; add(bpm, 8 + formOff, h, 0.008); add(bpm, 8 + formOff, h + (last ? tailBeats : 0), last ? tailBeats * 60 / bpm : 0.008); });
   else tempos.forEach((bpm, i) => { const last = i === tempos.length - 1; add(bpm, 8, lapBeats + (last ? tailBeats : 0), last ? tailBeats * 60 / bpm : 0.008); });
   const fc = segs.map((g, k) => `[${k}:a]aresample=${sr},atrim=start_sample=${g.s0}:end_sample=${g.s0 + g.n},asetpts=PTS-STARTPTS,afade=t=out:st=${(g.n / sr - g.fade).toFixed(4)}:d=${g.fade.toFixed(4)}[a${k}]`).join(';')
     + ';' + segs.map((_, k) => `[a${k}]`).join('') + `concat=n=${segs.length}:v=0:a=1[a]`;
@@ -49,13 +51,21 @@ function parseArgs(argv) {
 (async () => {
   const args = parseArgs(process.argv), P = PHRASES[args.frase];
   if (!P) { console.error(`--frase: ${Object.keys(PHRASES).join(' | ')}`); process.exit(1); }
+  // --seguido (Alberto 12-13: "vamos a generar los licks mayores y menores sin el espacio para escuchar… todos igual y
+  // todos con final"): los menores, escritos antes de la regla, se regeneran como los mayores sin tocar sus datos.
+  if (args.seguido) Object.assign(P, { seguido: true, sinCodigo: true });
   const NAMES = P.flats ? NAMES_FLAT : NAMES_STD, ROOT_PC = P.rootPc === undefined ? 9 : P.rootPc;
   // --tempos auto: el inicio sale de la figura más rápida de la frase, para tocar ~2,7 notas/s (lo que dan las
-  // corcheas a 80, que a Alberto le parece cómodo): corcheas 80, tresillos 55, semicorcheas 40. Luego +5 hasta 9 tempos (40 bpm de recorrido, tope 120).
+  // corcheas a 80, que a Alberto le parece cómodo): corcheas 80, tresillos 55, semicorcheas 40. Luego +5 hasta el tope (ver abajo).
   const autoTempos = () => { const dmin = Math.min(...P.items.filter(it => !it.r && !it.x).map(it => (P.swing && Math.abs(it.d - 0.5) < 1e-6 ? 1 / 3 : it.d))); const lo = P.form ? 50 : 40;   // en swing la corchea corta dura 1/3
-    const t0 = Math.min(80, Math.max(lo, Math.round(2.7 * 60 * dmin / 5) * 5)), hi = P.form ? 100 : 120; const out = []; for (let t = t0; t <= Math.min(hi, t0 + 40); t += 5) out.push(t); return out; };   // de 5 en 5 (Alberto 11-02: de 10 en 10 era demasiado salto)
+    // Tope (Alberto 12-13: "de lento a muy rápido", mayores y menores igual): hasta 8 notas/s en la figura más rápida
+    // escrita (semicorcheas 120, tresillos 160) y nunca más de 180 bpm (corcheas: 6 n/s). Bases BiaB hasta 180.
+    const dw = Math.min(...P.items.filter(it => !it.r && !it.x).map(it => it.d));
+    const t0 = Math.min(80, Math.max(lo, Math.round(2.7 * 60 * dmin / 5) * 5)), hi = Math.min(180, Math.max(t0 + 40, Math.round(8 * 60 * dw / 5) * 5)); const out = []; for (let t = t0; t <= hi; t += 5) out.push(t); return out; };   // de 5 en 5 (Alberto 11-02: de 10 en 10 era demasiado salto)
   const tempos = !args.tempos || args.tempos === 'auto' ? autoTempos() : String(args.tempos).split(',').map(Number).filter(x => x > 0);
-  const backingDir = path.resolve(String(args.backing || (P.form ? '~/guitar-visualizer-assets/FrasesAm/blues12-A' : '~/guitar-visualizer-assets/FrasesAm/biblioteca-roadhouse')).replace(/^~/, os.homedir()));
+  // Notas por segundo de la figura más rápida (escalera de tempos de los licks mayores, como en el Spider).
+  const NPB = 1 / Math.min(...P.items.filter(it => !it.r && !it.x).map(it => it.d));
+  const backingDir = path.resolve(String(args.backing || P.backing || (P.form ? '~/guitar-visualizer-assets/FrasesAm/blues12-A' : '~/guitar-visualizer-assets/FrasesAm/biblioteca-roadhouse')).replace(/^~/, os.homedir()));
   const outDir = path.resolve(String(args.out || '~/Downloads/Bendings-prueba/demos').replace(/^~/, os.homedir()));
   fs.mkdirSync(outDir, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-frase-'));
@@ -77,8 +87,11 @@ function parseArgs(argv) {
   // el nombre del acorde que toca la frase cuando suenan 3 notas o más (el de la base en ese compás).
   const lapBars = Math.round((P.noRest ? seqBeats : Math.ceil((seqBeats + 2 - EPS) / 4) * 4) / 4);
   const CHORDS = P.chords || (P.form ? ['E7', 'D7', 'A7', 'E7'] : P.scale ? null : Array(lapBars).fill('Am7'));
-  const TAB = items.map((it, i) => it.r ? { r: true, at: it.at, d: it.d } : { at: it.at, d: it.d, iv: it.x ? '' : ivOf(OPEN_MIDI[it.s] + it.f) + (it.bend >= 1 ? '→' + ivOf(OPEN_MIDI[it.s] + it.f + it.bend) : ''), land: !it.x && landOf(i), chord: CHORDS && (it.also || []).length >= 2 ? CHORDS[Math.floor(it.at / 4 + EPS) % CHORDS.length] : undefined, notes: [{ s: it.s, f: it.f }, ...(it.also || []).map(o => ({ s: o.s, f: o.f }))], fg: it.fg, prev: it.prev,
+  const TAB = items.map((it, i) => it.r ? { r: true, at: it.at, d: it.d } : { at: it.at, d: it.d, iv: it.x ? '' : ivOf(OPEN_MIDI[it.s] + it.f) + (it.bend >= 1 ? '→' + ivOf(OPEN_MIDI[it.s] + it.f + it.bend) : ''), land: !it.x && landOf(i), chord: it.acorde || (CHORDS && (it.also || []).length >= 2 ? CHORDS[Math.floor(it.at / 4 + EPS) % CHORDS.length] : undefined), notes: [{ s: it.s, f: it.f }, ...(it.also || []).map(o => ({ s: o.s, f: o.f }))], fg: it.fg, prev: it.prev,
     x: it.x, pick: it.strum, acc: it.acc, pm: it.pm, bend: it.bend ? (it.rel || it.pre ? 'updown' : 'up') : undefined, txt: it.bend ? bendTxt(it.bend) : '', vib: it.vib, lig: it.lig, slide: it.slide });
+  // Turnarounds (P.secuencia, 12-14): el nombre del acorde solo cuando cambia (con un acorde repetido en corcheas, los
+  // nombres se montaban unos sobre otros: "Am(maj7)Am(maj7)…").
+  if (P.secuencia) { let prev; TAB.forEach(t => { if (t.r) return; if (t.chord && t.chord === prev) t.chord = undefined; else prev = t.chord; }); }
   for (let a = seqBeats; a < lapBeats - EPS;) { const whole = Math.abs(a - Math.round(a)) < EPS, len = whole && Math.round(a) % 2 === 0 && lapBeats - a >= 2 - EPS ? 2 : whole && lapBeats - a >= 1 - EPS ? 1 : Math.min(0.5, Math.ceil(a - EPS) - a || 0.5); TAB.push({ r: true, at: a, d: len }); a += len; }
 
   // Swing (mejora nº 5, 11-02): la tablatura se queda en corcheas; para el sonido y los fotogramas, cada pulso cuyas
@@ -90,7 +103,7 @@ function parseArgs(argv) {
   }
   // Notas del mástil: la pentatónica dentro de la ventana de trastes (fondo) más las de la frase.
   const notes = new Map();
-  const addNote = (s, f) => { const midi = OPEN_MIDI[s] + f, k = s + ':' + f; if (!notes.has(k)) notes.set(k, { s, f, midi, label: NAMES[midi % 12], isRoot: midi % 12 === ROOT_PC, isBlue: !P.scale && midi % 12 === (ROOT_PC + 6) % 12 }); };   // isBlue: blue note (5ª disminuida), en violeta
+  const addNote = (s, f) => { const midi = OPEN_MIDI[s] + f, k = s + ':' + f; if (!notes.has(k)) notes.set(k, { s, f, midi, label: NAMES[midi % 12], isRoot: midi % 12 === ROOT_PC, isBlue: P.blue !== undefined ? midi % 12 === (ROOT_PC + P.blue) % 12 : !P.scale && midi % 12 === (ROOT_PC + 6) % 12 }); };   // isBlue: blue note (5ª disminuida), en violeta; con P.blue (licks mayores, 12-13) la b3 (C en A), como en la escala de blues mayor
   if (P.win) for (let s = 0; s < 6; s++) for (let f = P.win[0]; f <= P.win[1]; f++) if ((P.scale || PENTA).includes((OPEN_MIDI[s] + f) % 12)) addNote(s, f);   // P.scale: fondo de otra escala (p. ej. dórica en las de jazz)
   // Dedos: ya NO se muestran por defecto (Alberto 11-02: "muchas veces no sale lo que me parece más cómodo"; los
   // escribí sin guitarra). Con --dedos vuelven a salir en el mástil. En su lugar, la placa lleva el INTERVALO de cada
@@ -117,7 +130,7 @@ function parseArgs(argv) {
   let intro;
   try { const md = fs.readFileSync(path.join(os.homedir(), 'guitar-visualizer-assets', 'vocabulario-blues-rock-lista.md'), 'utf8');
     const row = args.num && md.split('\n').find(l => l.startsWith(`| ${String(args.num).replace(/^0+(?=\d)/, '')} |`));
-    const que = row ? row.split('|')[3].replace(/\*\(.*?\)\*/g, '').trim() : P.que;
+    const que = P.que || (row ? row.split('|')[3].replace(/\*\(.*?\)\*/g, '').trim() : undefined);   // P.que primero (licks mayores: su código E1… no está en la lista de los menores)
     const last = [...items].reverse().find(it => !it.r && !it.x), lastMidi = OPEN_MIDI[last.s] + last.f + (last.bend && !last.rel ? last.bend : 0);
     if (que) intro = { que, end: `${ivOf(lastMidi) === 'T' ? 'la tónica' : 'la ' + ivOf(lastMidi)} (${NAMES[lastMidi % 12]})` };
   } catch (e) { /* sin lista: sin rótulo */ }
@@ -126,7 +139,7 @@ function parseArgs(argv) {
   const pushLap = (b, bpm, lap, mute) => {
     const st = pendState();
     items.forEach((it, i) => {
-      const metroAt = x => ({ bpm, beat: Math.floor(it.at + x + EPS) % 4 }), caption = mute ? 'TU TURNO' : 'ESCUCHA';
+      const metroAt = x => ({ bpm, beat: Math.floor(it.at + x + EPS) % 4 }), caption = P.seguido ? '' : mute ? 'TU TURNO' : 'ESCUCHA';   // P.seguido (licks mayores, 12-13): siempre sonando, sin rótulo
       if (it.r) { const n = Math.max(1, Math.round(it.d / 0.5)); for (let k = 0; k < n; k++) steps.push({ state: new Map(st), dur: b * it.d / n, caption, metro: metroAt(k * it.d / n), lap, cur: i, pos: it.at + k * it.d / n, bend: {} }); return; }
       const keys = [it, ...(it.also || [])].map(key), n = Math.max(1, Math.round(it.bend ? it.d * 24 : it.d / 0.5)), slice = it.d / n, bd = it.bend ? bendOf(it, b) : null;
       const f = fq(OPEN_MIDI[it.s] + it.f), fT = f * Math.pow(2, (it.bend || 0) / 12);
@@ -150,8 +163,12 @@ function parseArgs(argv) {
   // estudiante tiene que ver para posicionar la mano"): en el segundo compás ya se ve la figura limpia antes de entrar.
   const nIntro = steps.length; rest(8, b0, 0, tempos[0], 0, undefined, -1);                                    // la base trae 2 compases de cuenta
   for (let k = nIntro, t = 0; k < steps.length; t += steps[k].dur, k++) if (t < 4 * b0 - 1e-4) steps[k].intro = true;
+  let finNotas;
   tempos.forEach((bpm, li) => {
     const b = 60 / bpm, gap = lapBeats - seqBeats;
+    // P.seguido (Alberto 12-13: "lo de tu turno lo habíamos quitado"; ya en técnica y lectura desde el 11-11): una sola
+    // vuelta por tempo y siempre sonando. El tiempo en que acaba la última nota va al .json de al lado (para el final animado).
+    if (P.seguido) { pushLap(b, bpm, li, false); if (li === tempos.length - 1) finNotas = steps.reduce((x, s) => x + s.dur, 0); rest(gap, b, seqBeats, bpm, li, tempos[li + 1], items.length); return; }
     pushLap(b, bpm, li, false); rest(gap, b, seqBeats, bpm, li, undefined, items.length);
     pushLap(b, bpm, li, true); rest(gap, b, seqBeats, bpm, li, tempos[li + 1], items.length);
   });
@@ -165,8 +182,11 @@ function parseArgs(argv) {
   const cache = new Map(); let nPng = 0;
   // --audio-only: sin fotogramas ni vídeo (pruebas de sonido mientras otro vídeo se está renderizando).
   for (const s of (args['audio-only'] ? [] : steps)) {
-    const data = { title: P.title || (P.scale ? 'Vocabulario de jazz · La menor' : 'Vocabulario de blues y rock · La menor'), subtitle: (args.num ? `Frase ${args.num} · ` : '') + P.name, caption: s.caption, metro: s.metro, intro: s.intro ? intro : undefined, chord: CHORDS && s.pos !== undefined ? CHORDS[Math.floor(s.pos / 4 + EPS) % CHORDS.length] : undefined,
-      ladder: s.lap === undefined ? undefined : { tempos, cur: s.lap }, fretMin, fretMax, badges: true, tab: { beats: lapBeats, items: TAB, cur: s.cur >= items.length && s.pos !== undefined ? TAB.findIndex(t => s.pos > t.at - EPS && s.pos < t.at + t.d - EPS) : s.cur,   // en el respiro, el silencio de relleno que toca
+    const data = { title: P.title || (P.scale ? 'Vocabulario de jazz · La menor' : 'Vocabulario de blues y rock · La menor'), subtitle: (args.num && !P.sinCodigo ? `Frase ${args.num} · ` : '') + P.name, caption: s.caption, metro: s.metro, intro: s.intro ? intro : undefined, chord: CHORDS && s.pos !== undefined ? CHORDS[Math.floor(s.pos / 4 + EPS) % CHORDS.length] : undefined,
+      // P.secuencia (turnarounds, Alberto 12-14: "no salen los acordes de la secuencia arriba marcando el que suena"):
+      // fila con los acordes de la vuelta (compás de la base + acorde) y el que suena encendido. Sin ella, nada cambia.
+      seq: P.secuencia && CHORDS ? { items: CHORDS.map((c, i) => ({ c, bar: (P.form ? P.form.fromBar : 1) + i })), on: s.pos === undefined ? -1 : Math.floor(s.pos / 4 + EPS) % CHORDS.length } : undefined,
+      ladder: s.lap === undefined ? undefined : { tempos, cur: s.lap, ...(P.seguido ? { sub: tempos.map(t => String(+(t / 60 * NPB).toFixed(1)).replace('.', ',').replace(/,0$/, '') + ' n/s') } : {}) }, fretMin, fretMax, badges: true, tab: { beats: lapBeats, items: TAB, cur: s.cur >= items.length && s.pos !== undefined ? TAB.findIndex(t => s.pos > t.at - EPS && s.pos < t.at + t.d - EPS) : s.cur,   // en el respiro, el silencio de relleno que toca
         rowLabel: P.rowLabel || 'intervalo', swing: !!P.swing, pulse: s.pos === undefined ? undefined : Math.floor(s.pos + EPS) % lapBeats },
       notes: N.map(n => ({ string: n.s, fret: n.f, label: n.label, isRoot: n.isRoot, isBlue: n.isBlue, iv: args.dedos ? fingerOf[key(n)] : args['sin-intervalos'] ? undefined : ivOf(n.midi), state: s.state.get(key(n)), bend: s.bend[key(n)], mx: !!(s.mx && s.mx.includes(key(n))), vib: s.vibKey === key(n),
         lig: s.lig && s.lig.key === key(n) ? s.lig : undefined, slide: s.slide && s.slide.key === key(n) ? s.slide : undefined })) };
@@ -210,18 +230,19 @@ function parseArgs(argv) {
   await browser.close();
 
   if (args['audio-only']) {
-    const bw0 = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, lapBeats * 2, 4, bw0, P.form ? (P.form.fromBar - 1) * 4 : undefined);
+    const bw0 = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, P.seguido ? lapBeats : lapBeats * 2, 4, bw0, P.form ? (P.form.fromBar - 1) * 4 : undefined, P.seguido);
     const outA = path.join(outDir, `Frase_${args.frase}_sonido.m4a`);
-    await execFileP('ffmpeg', ['-loglevel', 'error', '-y', '-i', wav, '-i', bw0, '-filter_complex', `[0:a]volume=${parseFloat(args['notes-vol'] || 0.65)}[n];[1:a]volume=${parseFloat(args['backing-vol'] || 1.3)}[b];[n][b]amix=inputs=2:normalize=0:duration=shortest,alimiter=limit=0.95[a]`, '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', outA]);
+    await execFileP('ffmpeg', ['-loglevel', 'error', '-y', '-i', wav, '-i', bw0, '-filter_complex', `[0:a]volume=${parseFloat(args['notes-vol'] || 0.65)}[n];[1:a]volume=${parseFloat(args['backing-vol'] || P.backingVol || 1.3)}[b];[n][b]amix=inputs=2:normalize=0:duration=shortest,alimiter=limit=0.95[a]`, '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', outA]);
     fs.rmSync(tmp, { recursive: true, force: true }); console.log(`✓ ${outA}`); return;
   }
   const list = path.join(tmp, 'list.txt');
   fs.writeFileSync(list, steps.map(s => `file '${s.png}'\nduration ${s.dur.toFixed(4)}`).join('\n') + `\nfile '${steps[steps.length - 1].png}'\n`);
-  const bw = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, lapBeats * 2, 4, bw, P.form ? (P.form.fromBar - 1) * 4 : undefined);
-  const out = path.join(outDir, `${args.num ? 'Frase' + String(args.num).padStart(2, '0') + '_' : 'Frase_'}${args.frase}_Am_${tempos[0]}-${tempos[tempos.length - 1]}bpm.mp4`);
+  const bw = path.join(tmp, 'base.wav'); await buildBacking(backingDir, tempos, P.seguido ? lapBeats : lapBeats * 2, 4, bw, P.form ? (P.form.fromBar - 1) * 4 : undefined, P.seguido);
+  const out = path.join(outDir, `${args.num ? 'Frase' + String(args.num).padStart(2, '0') + '_' : 'Frase_'}${args.frase}_${P.keyTag || 'Am'}_${tempos[0]}-${tempos[tempos.length - 1]}bpm.mp4`);
   await execFileP('nice', ['-n', '19', 'ffmpeg', '-loglevel', 'error', '-y', '-threads', '2', '-f', 'concat', '-safe', '0', '-i', list, '-i', wav, '-i', bw,
-    '-filter_complex', `[1:a]volume=${parseFloat(args['notes-vol'] || 0.65)}[n];[2:a]volume=${parseFloat(args['backing-vol'] || 1.3)}[b];[n][b]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]`, '-map', '0:v', '-map', '[a]',
+    '-filter_complex', `[1:a]volume=${parseFloat(args['notes-vol'] || 0.65)}[n];[2:a]volume=${parseFloat(args['backing-vol'] || P.backingVol || 1.3)}[b];[n][b]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]`, '-map', '0:v', '-map', '[a]',
     '-vf', 'fps=25,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out], { maxBuffer: 1 << 24 });
   fs.rmSync(tmp, { recursive: true, force: true });
+  if (P.seguido) fs.writeFileSync(out.replace(/\.mp4$/, '.json'), JSON.stringify({ frase: args.frase, finNotas, total, tempos, lastBpm: tempos[tempos.length - 1] }));
   console.log(`✓ ${out} (${total.toFixed(1)} s, ${steps.length} pasos, ${nPng} fotogramas distintos)`);
 })().catch(e => { console.error(e.stderr || e); process.exitCode = 1; });

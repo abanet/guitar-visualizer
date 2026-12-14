@@ -239,6 +239,8 @@ function parseArgs(argv) {
   // una nota colgando"): todo menos la cola; _proto-spider-finales.js lo usa con --fin. --solo-tiempos: lo dice y sale.
   const finTocado = steps.slice(0, -1).reduce((a, s) => a + s.dur, 0);
   console.log(`fin de lo tocado (calculado): ${finTocado.toFixed(3)} s`);
+  // --capitulos (12-07, catálogo de colaboraciones): momento en que el metrónomo cambia de tempo, para los capítulos.
+  if (args['capitulos']) { let t = 0, ult; steps.forEach(s => { const bpm = s.metro && s.metro.bpm; if (bpm && bpm !== ult) { console.log(`CAP ${t.toFixed(2)} ${bpm}`); ult = bpm; } t += s.dur; }); }
   if (args['solo-tiempos']) return;
 
   // Fotogramas: una sola página; los estados repetidos se renderizan una vez.

@@ -21,6 +21,9 @@
   #subtitle { position: absolute; top: 112px; left: 0; right: 0; text-align: center; font: 700 22px Arial; color: rgba(255,255,255,.6); letter-spacing: .04em; }
   #caption { position: absolute; top: 52px; left: 60px; font: 700 30px Arial; color: #111; background: #e2b34f; border-radius: 10px; padding: 8px 18px; letter-spacing: 1px; } #caption:empty { display: none; }
   #chord { position: absolute; top: 112px; left: 60px; display: flex; align-items: baseline; gap: 10px; } #chord:empty { display: none; }
+  #chord .sq { position: relative; min-width: 62px; height: 46px; padding: 0 8px; border-radius: 9px; border: 2px solid rgba(255,255,255,.28); background: rgba(255,255,255,.06); font: 700 24px Arial; color: rgba(255,255,255,.7); display: flex; justify-content: center; align-items: center; }
+  #chord .sq i { position: absolute; top: -17px; left: 0; right: 0; text-align: center; font: 700 12px Arial; font-style: normal; color: rgba(255,255,255,.4); }
+  #chord .sq.on { background: #e2b34f; border-color: #fff; color: #111; box-shadow: 0 0 16px rgba(226,179,79,.7); }
   #chord small { font: 700 15px Arial; letter-spacing: .15em; color: rgba(255,255,255,.5); } #chord b { font: 700 40px Arial; color: #e2b34f; }
   #big { position: absolute; top: 150px; left: 0; right: 0; text-align: center; font: 700 64px Arial; color: #8ab4ff; text-shadow: 0 0 20px rgba(120,160,255,.5); }
   #metro { position: absolute; right: 44px; top: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
@@ -68,6 +71,7 @@ document.getElementById('title').textContent = D.title;
 document.getElementById('subtitle').textContent = D.subtitle;
 document.getElementById('caption').textContent = D.caption || '';
 document.getElementById('chord').innerHTML = D.chord ? `<small>ACORDE</small><b>${D.chord}</b>` : '';   // acorde de la base en este compás
+if (D.seq) document.getElementById('chord').innerHTML = D.seq.items.map((x, i) => `<span class="sq${i === D.seq.on ? ' on' : ''}"><i>${x.bar}</i>${x.c}</span>`).join('');   // turnarounds: secuencia de la vuelta
 document.getElementById('big').textContent = D.big || '';
 // Rótulo de presentación durante la cuenta (qué trabaja la frase y dónde termina).
 document.getElementById('intro').innerHTML = D.intro ? `<div class="lbl">QUÉ TRABAJA</div><div class="que">${D.intro.que}</div><div class="end">Termina en ${D.intro.end}</div>` : '';
@@ -75,7 +79,8 @@ document.getElementById('metro').innerHTML = !D.metro ? '' : `<span class="bpm">
   + [0, 1, 2, 3].map(i => `<span class="dot${i === D.metro.beat ? ' on' + (i === 0 ? ' one' : '') : ''}"></span>`).join('') + '</span>'
   + (D.metro.next ? `<span class="next">siguiente vuelta: ${D.metro.next} bpm</span>` : '');
 const L = D.ladder;
-document.getElementById('ladder').innerHTML = !L ? '' : '<span class="lbl">bpm</span>' + L.tempos.map((t, i) => `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}">${t}</span>`).join('');
+// L.sub (licks mayores, 12-13): notas por segundo debajo de cada tempo, como en el Spider. Sin L.sub, como siempre.
+document.getElementById('ladder').innerHTML = !L ? '' : '<span class="lbl">bpm</span>' + L.tempos.map((t, i) => `<span class="t${i < L.cur ? ' done' : i === L.cur ? ' cur' : ''}"${L.sub ? ' style="flex-direction:column;height:44px;width:58px;line-height:16px"' : ''}>${t}${L.sub ? `<small style="font-size:11px;font-weight:400;opacity:.85">${L.sub[i]}</small>` : ''}</span>`).join('');
 const S = D.strip;
 document.getElementById('strip').innerHTML = !S ? '' : S.items.map((it, i) => `<span class="it${S.on.includes(i) ? ' on' + (S.q ? ' ' + S.q : '') : ''}"><b>${it.label}</b><small>${it.sub}</small></span>`).join('')
   + (S.pill ? `<span class="q ${S.q || ''}">${S.q ? (S.iv || '3ª') + ' ' + (S.q === 'may' ? 'mayor' : 'menor') : ''}</span>` : '');

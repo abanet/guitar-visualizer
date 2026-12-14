@@ -1,0 +1,12 @@
+const path=require('path');const {google}=require('/Users/alberto/guitar-visualizer/node_modules/googleapis');
+const {loadOAuthClient}=require('/Users/alberto/guitar-visualizer/scripts/upload-youtube');
+const S='/Users/alberto/guitar-visualizer/scripts/';
+(async()=>{const auth=await loadOAuthClient(S+'lib/youtube-oauth-client.json',S+'.youtube-token-todoritmos.json');
+const yt=google.youtube({version:'v3',auth});
+const ch=(await yt.channels.list({part:['snippet','statistics'],mine:true})).data.items[0];console.log('CANAL',ch.snippet.title,ch.statistics.videoCount,'vídeos');
+const sec=(await yt.channelSections.list({part:['snippet','contentDetails'],mine:true})).data.items;
+const pls=[];let t;do{const r=await yt.playlists.list({part:['snippet','contentDetails','status'],mine:true,maxResults:50,pageToken:t});pls.push(...r.data.items);t=r.data.nextPageToken}while(t);
+const name={};pls.forEach(p=>name[p.id]=p.snippet.title);
+console.log('\nSECCIONES');sec.sort((a,b)=>a.snippet.position-b.snippet.position).forEach(s=>console.log(s.snippet.position,s.snippet.type,s.snippet.title||'',(s.contentDetails?.playlists||[]).map(i=>name[i]||i).join(' | ')));
+console.log('\nLISTAS',pls.length);pls.forEach(p=>console.log(p.contentDetails.itemCount,'\t',p.status.privacyStatus,'\t',p.id,'\t',p.snippet.title));
+})().catch(e=>console.error('ERR',e.message));

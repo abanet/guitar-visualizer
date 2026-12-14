@@ -26,6 +26,14 @@ _spec.loader.exec_module(_bpm)
 ASSETS = '~/guitar-visualizer-assets/miniaturas-cambios-arpegio'
 PLANTILLA = 'plantilla_CambioI7IV7_v1.png'
 PLAN = Path(__file__).with_name('.catalog-cambios-arpegio-plan.json')
+V = {'C': 'G', 'G': 'D', 'D': 'A', 'A': 'E', 'E': 'B', 'B': 'F#', 'F#': 'C#', 'Db': 'Ab', 'Ab': 'Eb', 'Eb': 'Bb', 'Bb': 'F', 'F': 'C'}
+# --destino V (12-09): serie hermana I7 → V7. Plantilla de ChatGPT hecha sobre la del IV7 con los MISMOS huecos
+# (v2: escenario rojo, guitarra sunburst y «I7 → V7» grande en amarillo: Alberto pidió que se distinga claramente del IV7), plan de catalog-cambios-arpegio-v.js y carpeta propia.
+DESTINOS = {
+    'IV': dict(assets=ASSETS, plantilla=PLANTILLA, plan=PLAN, mapa=None),
+    'V': dict(assets='~/guitar-visualizer-assets/miniaturas-cambios-arpegio-v', plantilla='plantilla_CambioI7V7_v2.png',
+              plan=Path(__file__).with_name('.catalog-cambios-arpegio-v-plan.json'), mapa=V),
+}
 IV = {'C': 'F', 'G': 'C', 'D': 'G', 'A': 'D', 'E': 'A', 'B': 'E', 'F#': 'B', 'Db': 'Gb', 'Ab': 'Db', 'Eb': 'Ab', 'Bb': 'Eb', 'F': 'Bb'}
 TEMPO = {'fijo': '80 BPM', 'progresivo': '65-100 BPM', 'avanzado': '100-140 BPM'}
 # Huecos medidos sobre la plantilla (1672x941), iguales a los de blues (generate-blues-thumbnails.py).
@@ -73,21 +81,25 @@ def estampar_cambio(img, a, b, caja, font_path, color, tam):
 
 
 def main():
-    p = argparse.ArgumentParser(description='Miniaturas de cambios de arpegio I7 → IV7.')
+    p = argparse.ArgumentParser(description='Miniaturas de cambios de arpegio I7 → IV7 / V7.')
     p.add_argument('--font', default='~/Library/Fonts/Anton-Regular.ttf')
     p.add_argument('--only')
-    p.add_argument('--out', default=ASSETS)
+    p.add_argument('--out')
+    p.add_argument('--destino', default='IV', choices=list(DESTINOS))
     args = p.parse_args()
+    D = DESTINOS[args.destino]
+    mapa = D['mapa'] or IV
+    args.out = args.out or D['assets']
     font_path = str(Path(args.font).expanduser())
     out_dir = Path(args.out).expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
-    tpl = Image.open(Path(ASSETS).expanduser() / PLANTILLA).convert('RGB')
+    tpl = Image.open(Path(D['assets']).expanduser() / D['plantilla']).convert('RGB')
     f_placa = _bpm.tamano_que_cabe('Forma C', BOX_PLACA, font_path, 90, 0)
     f_tempo = _bpm.ImageFont.truetype(font_path, _bpm.tamano_uniforme(list(TEMPO.values()), BOX_TEMPO, font_path, 60, 0))
     # Un solo tamaño para todos los "I7 → IV7" (el de la pareja más ancha), como tamano_uniforme en las otras series.
-    tam_cambio = min(tam_que_cabe_cambio(k + '7', v + '7', BOX_TONO, font_path) for k, v in IV.items())
+    tam_cambio = min(tam_que_cabe_cambio(k + '7', v + '7', BOX_TONO, font_path) for k, v in mapa.items())
     n = 0
-    for e in json.loads(PLAN.read_text()):
+    for e in json.loads(D['plan'].read_text()):
         clave = f"{e['serie']}:{e['stem']}"
         if args.only and args.only not in clave:
             continue
@@ -95,7 +107,7 @@ def main():
         k = k[:-1] + '#' if k.endswith('s') else k
         forma = e['stem'][-1]
         img = tpl.copy()
-        estampar_cambio(img, k + '7', IV[k] + '7', BOX_TONO, font_path, (8, 8, 8), tam_cambio)
+        estampar_cambio(img, k + '7', mapa[k] + '7', BOX_TONO, font_path, (8, 8, 8), tam_cambio)
         _bpm.estampar(img, f'Forma {forma}', BOX_PLACA, f_placa, (255, 255, 255), 0, (0, 0, 0))
         _bpm.estampar(img, TEMPO[e['serie']], BOX_TEMPO, f_tempo, AMARILLO, 0, (0, 0, 0))
         img.save(out_dir / f"{e['serie']}_{e['stem']}.jpg", quality=93)

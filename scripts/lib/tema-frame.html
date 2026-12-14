@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<!--
+  Fotograma del formato "toca e improvisa" v2 (12-14). Alberto: "¿se te ocurre alguna disposición más clara y
+  superprofesional a la vez que didáctica?". Propuesta aceptada: una sola cosa protagonista y el resto ordenado.
+   · Izquierda: la PARTITURA DE ACORDES de la vuelta (4 compases por fila, letra de sección, cursor por pulsos).
+   · Derecha: acorde que suena + siguiente, y el MÁSTIL protagonista: solo las notas del acorde con nombre e
+     intervalo; el resto de la escala, puntos pequeños (mapa de fondo). La tónica del tema, siempre roja.
+   · Grados (i, III, IV, VI7, V7) y color por FUNCIÓN: reposo azul, zona intermedia verde, tensión naranja.
+   · Abajo, la carretera reducida a una franja fina.
+  Misma API que carretera-frame.html: init(song) una vez y draw(q) por fotograma.
+-->
+<style>
+  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; font-family: Arial, Helvetica, sans-serif; color: #fff; background: #0d1017; }
+  body { background: radial-gradient(1400px 700px at 70% 30%, #161b27 0%, #0d1017 65%); }
+  .cap { font: 700 13px Arial; letter-spacing: .2em; color: rgba(255,255,255,.42); }
+  #top { position: absolute; left: 48px; right: 48px; top: 26px; display: flex; align-items: center; gap: 14px; }
+  #titulo { font: 700 30px Arial; color: #fff; }
+  #sub { font: 400 18px Arial; color: rgba(255,255,255,.5); }
+  #tags { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  /* Tonalidad bien visible (Alberto, 12-14: "no pone en ningún sitio qué tonalidad están, no? o muy pequeño") */
+  #ton { display: flex; align-items: center; gap: 12px; margin-right: 18px; padding: 6px 18px 6px 14px; border-radius: 12px; background: rgba(229,57,53,.12); border: 1px solid rgba(255,90,100,.35); }
+  #ton i { width: 22px; height: 22px; border-radius: 50%; border: 4px solid #ff5a64; box-sizing: border-box; }
+  #ton div { display: flex; flex-direction: column; } #ton small { font: 700 11px Arial; letter-spacing: .2em; color: rgba(255,255,255,.5); }
+  #ton b { font: 700 30px Arial; color: #fff; line-height: 32px; }
+  #tags span { font: 700 15px Arial; padding: 7px 12px; border-radius: 7px; background: rgba(255,255,255,.07); color: rgba(255,255,255,.8); }
+  #tags span.k { background: rgba(255,77,94,.16); color: #ff8b96; }
+  /* Partitura */
+  #hoja { position: absolute; left: 48px; top: 96px; width: 600px; height: 660px; }
+  #vueltaTxt { position: absolute; left: 0; top: 0; }
+  #vueltaTxt b { font: 700 24px Arial; color: #fff; letter-spacing: 0; margin-left: 6px; }
+  #puntos { position: absolute; left: 0; top: 34px; display: flex; gap: 6px; align-items: center; }
+  #puntos i { width: 26px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); }
+  #puntos i.h { background: rgba(255,255,255,.5); } #puntos i.on { background: #fff; box-shadow: 0 0 10px #fff; }
+  #puntos i.fin { width: 40px; }
+  #grid { position: absolute; left: 0; top: 64px; width: 600px; }
+  .fila { position: relative; display: flex; margin-bottom: 10px; }
+  .sl { width: 70px; flex: none; position: relative; }
+  .sl b { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 7px; font: 700 20px Arial; line-height: 34px; text-align: center; color: #0d1017; }
+  .sl em { position: absolute; left: 0; top: 40px; font: 700 10px Arial; letter-spacing: .12em; font-style: normal; color: rgba(255,255,255,.45); writing-mode: horizontal-tb; }
+  .cc { position: relative; width: 130px; border-left: 2px solid rgba(255,255,255,.2); display: flex; box-sizing: border-box; }
+  .cc:last-child { border-right: 2px solid rgba(255,255,255,.2); }
+  .cc .ac { flex: 1; padding: 10px 0 0 10px; box-sizing: border-box; }
+  .cc .ac .n { font: 700 31px Arial; color: rgba(255,255,255,.88); white-space: nowrap; }
+  .cc .ac .n small { font-size: 21px; }
+  .cc .ac .g { font: 700 15px Arial; margin-top: 4px; }
+  .cc.pas { opacity: .45; }
+  .cc.on { background: rgba(255,255,255,.07); border-radius: 6px; }
+  .cc .ac.on .n { color: var(--c); text-shadow: 0 0 18px var(--c); }
+  .cc .num { position: absolute; right: 6px; bottom: 4px; font: 700 11px Arial; color: rgba(255,255,255,.3); }
+  #ley { position: absolute; left: 0; bottom: 0; display: flex; gap: 16px; white-space: nowrap; font: 700 15px Arial; color: rgba(255,255,255,.6); }
+  #ley i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+  #cursor { position: absolute; width: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 10px #fff; }
+  /* Ahora */
+  #ahora { position: absolute; left: 700px; top: 96px; width: 852px; height: 250px; }
+  #nombre { position: absolute; left: 0; top: 18px; font: 700 132px Arial; line-height: 140px; white-space: nowrap; letter-spacing: -3px; }
+  #nombre small { font-size: 70px; letter-spacing: 0; }
+  #grado { position: absolute; left: 6px; top: 160px; width: 600px; font: 700 26px Arial; white-space: nowrap; }
+  #escAc { position: absolute; left: 6px; top: 196px; font: 400 17px Arial; color: rgba(255,255,255,.6); white-space: nowrap; } #escAc b { color: #fff; }
+  #grado span { font-weight: 400; font-size: 18px; color: rgba(255,255,255,.55); margin-left: 10px; }
+  #pulsos { position: absolute; left: 8px; top: 228px; display: flex; gap: 10px; }
+  #pulsos b { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  #pulsos b.on { background: #fff; box-shadow: 0 0 14px #fff; } #pulsos b.uno.on { background: #ff4d5e; box-shadow: 0 0 16px #ff4d5e; }
+  #diag { position: absolute; left: 400px; top: 0; width: 113px; height: 150px; }
+  #sig { position: absolute; right: 0; top: 30px; width: 250px; height: 170px; border-radius: 16px; border: 2px solid rgba(255,255,255,.1); box-sizing: border-box; padding: 16px 20px; }
+  #sig .nm { font: 700 64px Arial; margin-top: 8px; }
+  #sig .nm small { font-size: 34px; }
+  #sig .en { font: 700 22px Arial; color: rgba(255,255,255,.55); margin-top: 6px; }
+  #sig.cerca { border-color: #ffd640; } #sig.cerca .en { color: #ffd640; }
+  #entrada { position: absolute; left: 700px; top: 96px; width: 600px; height: 250px; display: none; align-items: center; gap: 24px; background: #0f131c; }
+  #entrada b { font: 700 150px Arial; color: #ffd640; } #entrada span { font: 700 30px Arial; color: rgba(255,255,255,.6); }
+  /* Mástil */
+  #esc { position: absolute; left: 700px; top: 362px; width: 852px; display: flex; align-items: baseline; gap: 14px; }
+  #escNom { font: 700 22px Arial; } #escNom em { font-style: normal; color: #ffc428; }
+  #escNota { font: 400 17px Arial; color: rgba(255,255,255,.55); } #escNota em { font-style: normal; font-weight: 700; color: #ffc428; }
+  #mastil { position: absolute; left: 680px; top: 396px; width: 880px; height: 372px; overflow: visible; }
+  /* Carretera fina */
+  #via { position: absolute; left: 0; right: 0; top: 784px; height: 92px; overflow: hidden; border-top: 1px solid rgba(255,255,255,.08); }
+  #bloques, #marcas { position: absolute; left: 0; top: 0; }
+  .blq { position: absolute; top: 22px; height: 58px; border-radius: 10px; box-sizing: border-box; padding: 6px 12px; overflow: hidden; white-space: nowrap; border-left: 5px solid var(--c); background: rgba(255,255,255,.06); }
+  .blq .nm { font: 700 26px Arial; } .blq .g { font: 700 13px Arial; color: var(--c); margin-left: 8px; }
+  .blq.on { background: var(--c); } .blq.on .g { color: rgba(255,255,255,.85); }
+  .blq.pasado { opacity: .3; }
+  .bar { position: absolute; top: 4px; font: 700 11px Arial; color: rgba(255,255,255,.35); }
+  #cabezal { position: absolute; top: 14px; width: 4px; height: 74px; border-radius: 2px; background: #fff; box-shadow: 0 0 14px #fff; }
+  #cabezal.golpe { background: #ff4d5e; box-shadow: 0 0 20px #ff4d5e; }
+  .al { display: inline-block; font-size: .72em; margin: 0 -.06em 0 -.04em; transform: translateY(-.28em); }
+  /* Final animado de la serie (12-14): resumen del tema + fundido al logo (add-end-logo-fade.js lo añade después) */
+  #fin { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; }
+  #fin h1 { margin: 0; font: 700 92px Arial; letter-spacing: .02em; color: #fff; text-shadow: 0 0 40px rgba(79,140,255,.65); }
+  #fin .t2 { margin-top: 10px; font: 400 28px Arial; color: rgba(255,255,255,.7); } #fin .t2 b { color: #ff8b96; }
+  #finAc { display: flex; gap: 26px; margin-top: 54px; height: 150px; align-items: center; }
+  #finAc .tk { width: 122px; height: 122px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
+  #finAc .tk b { font: 700 36px Arial; } #finAc .tk b small { font-size: 22px; } #finAc .tk span { font: 700 18px Arial; margin-top: 4px; }
+  #finNum { margin-top: 44px; display: flex; gap: 60px; font: 400 22px Arial; color: rgba(255,255,255,.6); }
+  #finNum b { display: block; font: 700 46px Arial; color: #fff; text-align: center; }
+  #finTip { margin-top: 40px; font: 700 24px Arial; color: #e2b34f; }
+  body.final > *:not(#fin):not(script) { opacity: var(--apaga); filter: blur(var(--blur)); }
+  #firma { position: absolute; right: 48px; bottom: 6px; font: 700 13px Arial; color: rgba(255,255,255,.55); }
+</style></head>
+<body>
+<div id="top"><div id="titulo"></div><div id="sub"></div><div id="tags"></div></div>
+<div id="hoja"><div id="vueltaTxt" class="cap"></div><div id="puntos"></div><div id="grid"></div><div id="cursor"></div><div id="ley"></div></div>
+<div id="ahora"><div class="cap">SUENA</div><div id="nombre"></div><div id="grado"></div><div id="escAc"></div><div id="pulsos"></div><svg id="diag" viewBox="0 0 150 200"></svg>
+  <div id="sig"><div class="cap">DESPUÉS</div><div class="nm"></div><div class="en"></div></div></div>
+<div id="entrada"><b></b><span>prepárate</span></div>
+<div id="esc"><div id="escNom"></div><div id="escNota"></div></div>
+<svg id="mastil" viewBox="0 0 880 372"></svg>
+<div id="via"><div id="marcas"></div><div id="bloques"></div><div id="cabezal"></div></div>
+<div id="firma">@banetmasa</div>
+<div id="fin"><h1></h1><div class="t2"></div><div id="finAc"></div><div id="finNum"></div><div id="finTip">Vuelve a ponerlo e improvisa en otra zona del mástil</div></div>
+<script src="tema-mastil.js"></script>
+<script>
+const NOM = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const NOMB = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const OPEN = [40, 45, 50, 55, 59, 64];                    // 6ª..1ª
+const bon = s => s.replace(/([A-G])b/g, '$1♭').replace(/([A-G])#/g, '$1♯');
+// Formas: [6ª..1ª], -1 = no se toca; las abiertas de siempre y, si no hay, cejilla de forma E o A.
+const FORMAS = { 'A': [-1,0,2,2,2,0], 'Am': [-1,0,2,2,1,0], 'A7': [-1,0,2,0,2,0], 'Am7': [-1,0,2,0,1,0], 'Amaj7': [-1,0,2,1,2,0],
+  'B7': [-1,2,1,2,0,2], 'C': [-1,3,2,0,1,0], 'C7': [-1,3,2,3,1,0], 'Cmaj7': [-1,3,2,0,0,0], 'D': [-1,-1,0,2,3,2], 'Dm': [-1,-1,0,2,3,1],
+  'D7': [-1,-1,0,2,1,2], 'Dm7': [-1,-1,0,2,1,1], 'Dmaj7': [-1,-1,0,2,2,2], 'E': [0,2,2,1,0,0], 'Em': [0,2,2,0,0,0], 'E7': [0,2,0,1,0,0],
+  'Em7': [0,2,0,0,0,0], 'F': [1,3,3,2,1,1], 'Fmaj7': [-1,-1,3,2,1,0], 'G': [3,2,0,0,0,3], 'G7': [3,2,0,0,0,1], 'Gmaj7': [3,2,0,0,0,2] };
+const PCOF = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function parse(c) { const m = c.match(/^([A-G])([b#]?)(.*)$/); const r = (PCOF[m[1]] + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0) + 12) % 12, q = m[3];
+  const men = /^m(?!aj)/.test(q), dim = /dim|°|m7b5/.test(q); const iv = dim ? [0, 3, 6] : men ? [0, 3, 7] : [0, 4, 7];
+  if (/maj7/i.test(q)) iv.push(11); else if (/7/.test(q)) iv.push(/dim7|°7/.test(q) ? 9 : 10); else if (/6/.test(q)) iv.push(9);
+  return { raiz: r, q, men, iv, tonos: iv.map(i => (r + i) % 12) }; }
+function forma(c) {
+  const k = bon(c).replace(/♯/g, '#').replace(/♭/g, 'b'); if (FORMAS[k]) return FORMAS[k];
+  const a = parse(c), tipo = a.men ? (a.iv[3] === 10 ? 'm7' : 'm') : a.iv[3] === 10 ? '7' : a.iv[3] === 11 ? 'maj7' : '';
+  const fE = (a.raiz - 4 + 12) % 12 || 12, fA = (a.raiz - 9 + 12) % 12 || 12;   // cejilla forma E (raíz en 6ª) o A (en 5ª)
+  const E = { '': [0,2,2,1,0,0], m: [0,2,2,0,0,0], '7': [0,2,0,1,0,0], m7: [0,2,0,0,0,0], maj7: [0,-1,1,1,0,-1] }, A = { '': [-1,0,2,2,2,0], m: [-1,0,2,2,1,0], '7': [-1,0,2,0,2,0], m7: [-1,0,2,0,1,0], maj7: [-1,0,2,1,2,0] };
+  return fE <= fA ? E[tipo].map(x => x < 0 ? -1 : x + fE) : A[tipo].map(x => x < 0 ? -1 : x + fA);
+}
+// Diagrama de acorde (vertical, 1ª cuerda a la derecha). w×h del área.
+function diagrama(c, w, h, color, conNotas) {
+  const f = forma(c), usadas = f.filter(x => x > 0), min = Math.min(...usadas, 99), max = Math.max(...usadas, 0);
+  const desde = max <= 4 ? 1 : min, nT = Math.max(4, max - desde + 1), x0 = w * .14, x1 = w * .9, y0 = h * .16, y1 = h * .94;
+  const dx = (x1 - x0) / 5, dy = (y1 - y0) / nT, r = Math.min(dx, dy) * .36; let s = '';
+  for (let i = 0; i <= nT; i++) s += `<line x1="${x0}" x2="${x1}" y1="${y0 + i * dy}" y2="${y0 + i * dy}" stroke="rgba(255,255,255,${i === 0 && desde === 1 ? .95 : .35})" stroke-width="${i === 0 && desde === 1 ? h * .022 : 1.5}"/>`;
+  for (let i = 0; i < 6; i++) s += `<line x1="${x0 + i * dx}" x2="${x0 + i * dx}" y1="${y0}" y2="${y1}" stroke="rgba(255,255,255,.45)" stroke-width="${1 + (5 - i) * .35}"/>`;
+  if (desde > 1) s += `<text x="${x0 - 8}" y="${y0 + dy * .62}" text-anchor="end" font-size="${dy * .42}" font-weight="700" fill="rgba(255,255,255,.7)">${desde}</text>`;
+  // cejilla: el traste más bajo pisado en 1ª y en otra cuerda grave
+  const ceja = f[5] > 0 && f.filter(x => x === f[5]).length >= 3 && f[5] === min ? f[5] : 0;
+  if (ceja) { const i0 = f.findIndex(x => x === ceja); s += `<rect x="${x0 + i0 * dx - r}" y="${y0 + (ceja - desde + .5) * dy - r * .8}" width="${(5 - i0) * dx + 2 * r}" height="${r * 1.6}" rx="${r * .8}" fill="${color}"/>`; }
+  const a = parse(c);
+  f.forEach((fr, i) => { const x = x0 + i * dx;
+    if (fr < 0) s += `<text x="${x}" y="${y0 - h * .035}" text-anchor="middle" font-size="${h * .07}" font-weight="700" fill="rgba(255,255,255,.5)">×</text>`;
+    else { const pc = (OPEN[i] + fr) % 12, raiz = pc === a.raiz, y = fr === 0 ? y0 - h * .055 : y0 + (fr - desde + .5) * dy;
+      if (fr === 0) s += `<circle cx="${x}" cy="${y}" r="${r * .62}" fill="none" stroke="${raiz ? '#ff4d5e' : 'rgba(255,255,255,.8)'}" stroke-width="${raiz ? 3 : 2}"/>`;
+      else s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${raiz ? '#ff4d5e' : color}" stroke="#fff" stroke-width="${conNotas ? 2 : 1}"/>`;
+      if (conNotas && fr > 0) s += `<text x="${x}" y="${y + r * .38}" text-anchor="middle" font-size="${r * 1.05}" font-weight="700" fill="#fff">${NOM[pc]}</text>`; } });
+  return s;
+}
+
+// Grado y función respecto a la tónica del tema (en menor, III/VI/VII sin bemol: son de la escala).
+const ROM = ['I', 'II', 'II', 'III', 'III', 'IV', 'V', 'V', 'VI', 'VI', 'VII', 'VII'];
+function anDe(c, i) { if (i != null && S.eventos[i] && S.eventos[i].an) return S.eventos[i].an; const e = S.eventos.find(x => x.c === c && x.an); return e ? e.an : null; }
+function grado(c, i) { const an = anDe(c, i); if (an) return an.grado.replace(/b(?=[IV])/g, '♭'); return gradoBase(c); }
+function funcion(c, i) { const an = anDe(c, i); return an ? an.func : funcionBase(c); }
+function gradoBase(c) { const a = parse(c), rel = (a.raiz - S.tonica + 12) % 12, menorK = S.modo === 'menor';
+  const dia = menorK ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11], alt = dia.includes(rel) ? '' : (dia.includes((rel + 1) % 12) ? '♭' : '♯');
+  const base = alt === '♯' ? ROM[(rel + 11) % 12] : ROM[rel], r = (a.men || /dim|m7b5/.test(a.q)) ? base.toLowerCase() : base;
+  const suf = /m7b5/.test(a.q) ? 'ø7' : /dim/.test(a.q) ? '°' : a.q.replace(/^m(?!aj)/, '');
+  return alt + r + suf; }
+function funcionBase(c) { const rel = (parse(c).raiz - S.tonica + 12) % 12;
+  if (rel === 0 || (S.modo === 'menor' ? rel === 3 : rel === 4 || rel === 9)) return 'reposo';
+  if (rel === 7 || rel === 11 || rel === 1) return 'tension'; return 'intermedia'; }
+const FCOL = { reposo: '#4f8cff', intermedia: '#2fc48a', tension: '#ff6a3d', prestamo: '#b07cff' }, FTXT = { reposo: 'reposo', intermedia: 'zona intermedia', tension: 'tensión: pide resolver', prestamo: 'préstamo' };
+const color = (c, i) => FCOL[funcion(c, i)];
+const SECCOL = ['#4f8cff', '#e2b34f', '#a45cff', '#2fc48a', '#e0457b'];
+
+let S, PXQ, X0 = 260, LET = {}, porCompas = [];
+function init(song) {
+  S = song; PXQ = 260 / S.compasQ;
+  document.getElementById('titulo').textContent = S.titulo; document.getElementById('sub').textContent = S.subtitulo || '';
+  document.getElementById('tags').innerHTML = `<div id="ton"><i></i><div><small>TONALIDAD</small><b>${alt(S.tonalidadLarga)}</b></div></div><span>${S.bpm} bpm</span><span>${S.compasTxt}</span>`;
+  document.getElementById('pulsos').innerHTML = Array.from({ length: S.pulsosCompas }, (_, i) => `<b class="${i ? '' : 'uno'}"></b>`).join('');
+  // letras de sección (A, B…) por orden de aparición; Intro y Final con su nombre
+  let n = 0; S.estructura.partes.forEach(p => { if (!(p.nombre in LET)) LET[p.nombre] = /^[A-H]'?$/.test(p.nombre) ? p.nombre : /^(intro|final|coda)$/i.test(p.nombre) ? p.nombre[0].toUpperCase() : String.fromCharCode(65 + n++); });
+  for (let b = 0; b < S.compases; b++) { const a0 = b * S.compasQ, a1 = a0 + S.compasQ;
+    porCompas.push(S.eventos.map((e, i) => ({ e, i })).filter(({ e }) => e.ini < a1 - 1e-6 && e.ini + e.dur > a0 + 1e-6)); }
+  document.getElementById('bloques').innerHTML = S.eventos.map((e, i) => { const w = e.dur * PXQ - 6;
+    return `<div class="blq" id="b${i}" style="left:${e.ini * PXQ + 3}px;width:${w}px;--c:${color(e.c, i)}"><span class="nm">${nm(e.c)}</span>${w > 110 ? `<span class="g">${grado(e.c, i)}</span>` : ''}</div>`; }).join('');
+  let m = ''; for (let b = 0; b < S.compases; b++) m += `<div class="bar" style="left:${b * S.compasQ * PXQ + 4}px">${b + 1}</div>`;
+  document.getElementById('marcas').innerHTML = m;
+  document.getElementById('cabezal').style.left = (X0 - 2) + 'px';
+  document.getElementById('ley').innerHTML = ['reposo', 'intermedia', 'tension', 'prestamo'].map(f => `<span><i style="background:${FCOL[f]}"></i>${{ reposo: 'reposo', intermedia: 'intermedia', tension: 'tensión', prestamo: 'préstamo' }[f]}</span>`).join('') + '<span><i style="background:none;border:3px solid #ff4d5e;border-radius:50%;width:8px;height:8px"></i>tónica</span>' + '<span><i style="background:rgba(255,190,40,.8);border-radius:50%"></i>fuera de la escala</span>';
+}
+const alt = t => t.replace(/([♯♭])/g, '<span class="al">$1</span>');
+const nm = c => { const m = bon(c).match(/^([A-G][♯♭]?)(.*)$/); return `${alt(m[1])}<small>${m[2]}</small>`; };
+let vueltaPintada = -2, ultimo = null;
+function pintaHoja(vi) {
+  const E = S.estructura, V = E.vueltas[vi]; let h = '';
+  const partes = E.partes.filter(p => p.v === vi), filas = [];
+  partes.forEach(p => { for (let b = p.ini; b < p.fin; b += 4) filas.push({ p, b0: b, b1: Math.min(p.fin, b + 4), primera: b === p.ini }); });
+  const alto = Math.min(118, Math.floor(560 / filas.length) - 10);
+  const cols = {}; Object.keys(LET).forEach((k, i) => cols[k] = SECCOL[i % SECCOL.length]);
+  filas.forEach(f => { h += `<div class="fila" style="height:${alto}px"><div class="sl">${f.primera ? `<b style="background:${/^(intro|final|coda)$/i.test(f.p.nombre) ? '#7d879c' : cols[f.p.nombre]}">${LET[f.p.nombre]}</b>${LET[f.p.nombre] === f.p.nombre ? '' : `<em>${f.p.nombre.toUpperCase()}</em>`}` : ''}</div>`;
+    for (let b = f.b0; b < f.b1; b++) h += `<div class="cc" id="cc${b}">${porCompas[b].map(({ e, i }) => `<div class="ac" data-i="${i}" style="--c:${color(e.c, i)}"><div class="n">${nm(e.c)}</div><div class="g" style="color:${color(e.c, i)}">${grado(e.c, i)}</div></div>`).join('')}<span class="num">${b + 1}</span></div>`;
+    h += '</div>'; });
+  document.getElementById('grid').innerHTML = h;
+  document.getElementById('puntos').innerHTML = E.vueltas.map((v, i) => `<i class="${v.num ? '' : 'fin'} ${i < vi ? 'h' : i === vi ? 'on' : ''}"></i>`).join('');
+  document.getElementById('vueltaTxt').innerHTML = V.num ? `VUELTA <b>${V.num}</b> DE ${E.nVueltas}` : `<b>${V.nombre.toUpperCase()}</b>`;
+}
+function evEn(q) { let k = -1; for (let i = 0; i < S.eventos.length; i++) if (S.eventos[i].ini <= q + 1e-6) k = i; return k; }
+function draw(q) {
+  const off = X0 - q * PXQ; document.getElementById('bloques').style.transform = `translateX(${off}px)`; document.getElementById('marcas').style.transform = `translateX(${off}px)`;
+  const entrada = q < 0, qq = Math.max(0, q), k = evEn(qq), e = S.eventos[k], sig = S.eventos[k + 1];
+  const pulsoAbs = Math.floor(q / S.pulsoQ + 1e-6), pulso = ((pulsoAbs % S.pulsosCompas) + S.pulsosCompas) % S.pulsosCompas, fase = q / S.pulsoQ - pulsoAbs;
+  document.querySelectorAll('#pulsos b').forEach((b, i) => b.classList.toggle('on', i === pulso));
+  document.getElementById('cabezal').classList.toggle('golpe', fase < .18);
+  document.getElementById('entrada').style.display = entrada ? 'flex' : 'none';
+  if (entrada) document.querySelector('#entrada b').textContent = Math.ceil(-q / S.pulsoQ - 1e-6);
+  S.eventos.forEach((x, i) => { const b = document.getElementById('b' + i); b.classList.toggle('on', i === k && !entrada); b.classList.toggle('pasado', i < k); });
+  // partitura de la vuelta en curso
+  const cb = qq / S.compasQ, comp = Math.min(S.compases - 1, Math.floor(cb + 1e-6)), vi = S.estructura.vueltas.findIndex(v => cb >= v.ini && cb < v.fin);
+  if (vi >= 0 && vi !== vueltaPintada) { vueltaPintada = vi; pintaHoja(vi); }
+  document.querySelectorAll('#grid .cc').forEach(d => { const b = +d.id.slice(2); d.classList.toggle('on', b === comp && !entrada); d.classList.toggle('pas', b < comp); });
+  document.querySelectorAll('#grid .ac').forEach(d => d.classList.toggle('on', +d.dataset.i === k && !entrada));
+  const cel = document.getElementById('cc' + comp), cur = document.getElementById('cursor');
+  if (cel && !entrada) { const r = cel.getBoundingClientRect(), h = document.getElementById('hoja').getBoundingClientRect(); cur.style.display = 'block';
+    cur.style.left = (r.left - h.left + (cb - comp) * r.width) + 'px'; cur.style.top = (r.top - h.top) + 'px'; cur.style.height = r.height + 'px'; } else cur.style.display = 'none';
+  const sigEl = document.getElementById('sig');
+  if (sig) { const faltan = Math.ceil((sig.ini - q) / S.pulsoQ - 1e-6), cerca = faltan <= S.pulsosCompas; sigEl.className = cerca ? 'cerca' : ''; sigEl.style.visibility = 'visible';
+    sigEl.querySelector('.nm').innerHTML = nm(sig.c); sigEl.querySelector('.nm').style.color = color(sig.c, k + 1);
+    sigEl.querySelector('.en').textContent = cerca ? `entra en ${faltan}` : grado(sig.c, k + 1); } else sigEl.style.visibility = 'hidden';
+  const c = entrada ? S.eventos[0].c : e.c, ki = entrada ? 0 : k; if (ultimo !== ki) { ultimo = ki; pintaAcorde(c, ki); }
+  // (sin anticipación en el mástil desde la v2 del 12-14: la escala fija se sigue mejor)
+}
+let ESC = [], claveMastil = '';
+// Nombres de nota por terceras (memoria "notas por terceras"): las del acorde salen de su raíz escrita (E7 → G♯, no
+// A♭) y las de la escala, de la letra de la tónica (D menor → B♭, no A♯).
+const LTR = 'CDEFGAB', GRD = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 }, ALT = { 0: '', 1: '♯', 2: '♯♯', 10: '♭♭', 11: '♭' };
+const conLetra = (letra, pc) => letra + ALT[(pc - PCOF[letra] + 12) % 12];
+function nombresNotas(c) { const a = parse(c), out = NOM.slice();
+  const lt = S.tonNom[0], ord = S.escala.slice().sort((x, y) => ((x - S.tonica + 12) % 12) - ((y - S.tonica + 12) % 12));
+  ord.forEach((pc, k) => out[pc] = conLetra(LTR[(LTR.indexOf(lt) + k) % 7], pc));
+  a.tonos.forEach((pc, i) => out[pc] = conLetra(LTR[(LTR.indexOf(c[0]) + GRD[a.iv[i]]) % 7], pc));
+  return out; }
+function pintaMastil(c, sigC) { claveMastil = c + '|' + (sigC || '');
+  document.getElementById('mastil').innerHTML = mastilSVG(Object.assign({ W: 880, H: 372, xa: 52, xb: 870, ya: 46, yb: 322, R: 23 }, { esc: ESC, tonica: S.tonica, ac: parse(c), sig: sigC ? parse(sigC) : null, nom: nombresNotas(c) })); }
+function pintaAcorde(c, ki) {
+  const a = parse(c), col = color(c, ki), an = anDe(c, ki);
+  const nmEl = document.getElementById('nombre'); nmEl.innerHTML = nm(c); nmEl.style.color = col;
+  document.getElementById('grado').innerHTML = `<span style="color:${col}">${grado(c, ki)}</span><span>${an ? an.rol.replace(/→ ([A-G][#b]?[^\s]*)/g, (x, y) => '→ ' + nm(y)) : FTXT[funcion(c, ki)]}</span>`;
+  document.getElementById('escAc').innerHTML = an ? `Sobre este acorde: <b>${alt(an.escala)}</b>` : '';
+  document.getElementById('diag').innerHTML = diagrama(c, 150, 200, col, false);
+  const esc = S.escala.slice(); let nueva = -1, nombre = S.escalaNombre, nota = S.escalaConsejo;
+  const LT = 'CDEFGAB', GR = { 0: 0, 3: 2, 4: 2, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
+  a.tonos.forEach((t, it) => { if (esc.includes(t)) return; const letra = LT[(LT.indexOf(c[0]) + (GR[a.iv[it]] || 0)) % 7];
+    const vec = esc.map((x, j) => j).filter(j => (esc[j] === (t + 11) % 12 || esc[j] === (t + 1) % 12) && !a.tonos.includes(esc[j]) && esc[j] !== S.tonica);
+    const j = vec.find(j => NOM[esc[j]][0] === letra || NOMB[esc[j]][0] === letra) ?? vec[0]; if (j !== undefined) { esc[j] = t; nueva = j; } });
+  if (nueva >= 0) { const rel = (esc[nueva] - S.tonica + 12) % 12;
+    nombre = S.modo === 'menor' ? (rel === 11 ? `${S.tonNom} menor armónica` : rel === 9 ? `${S.tonNom} dórico` : `${S.tonNom} menor con ${NOM[esc[nueva]]}`) : (rel === 10 ? `${S.tonNom} mixolidio` : rel === 6 ? `${S.tonNom} lidio` : `${S.tonNom} mayor con ${NOM[esc[nueva]]}`);
+    nota = `<em>${NOM[esc[nueva]]}</em> en lugar de ${NOM[S.escala[nueva]]}: es nota de ${nm(c)}`; }
+  document.getElementById('escNom').innerHTML = `${nueva >= 0 ? '<em>' : ''}${nombre}${nueva >= 0 ? '</em>' : ''}`;
+  document.getElementById('escNota').innerHTML = nota;
+  const papel = pc => { const i = a.tonos.indexOf(pc); if (i < 0) return ''; return { 0: 'R', 3: 'b3', 4: '3', 6: 'b5', 7: '5', 9: '6', 10: 'b7', 11: '7' }[a.iv[i]] || ''; };
+  // Escala fija del tema (12-14); si el acorde trae una nota de fuera, solo se avisa (dorada en el mástil).
+  ESC = S.escala; pintaMastil(c, null);
+  const fuera = a.tonos.filter(t => !S.escala.includes(t));
+  document.getElementById('escNom').innerHTML = `Escala: ${S.escalaNombre}`;
+  document.getElementById('escNota').innerHTML = fuera.length ? `<em>${fuera.map(t => nombresNotas(c)[t]).join(' y ')}</em> fuera de la escala: es nota de ${nm(c)}` : S.escalaConsejo;
+}
+
+// Final: t en segundos desde que termina el tema.
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3), tramo = (t, a, b) => ease((t - a) / (b - a));
+let finListo = false;
+function finale(t) {
+  const F = document.getElementById('fin');
+  if (!finListo) { finListo = true; document.body.classList.add('final'); F.style.display = 'flex';
+    F.querySelector('h1').textContent = '¡TEMA COMPLETO!';
+    F.querySelector('.t2').innerHTML = `${S.titulo} · <b>${alt(S.tonalidadLarga)}</b>`;
+    const vistos = []; S.eventos.forEach(e => { if (!vistos.includes(e.c)) vistos.push(e.c); });
+    document.getElementById('finAc').innerHTML = vistos.map(c => { const raiz = parse(c).raiz === S.tonica && funcion(c) === 'reposo' && (parse(c).raiz === S.tonica);
+      return `<div class="tk" style="background:${raiz ? 'rgba(229,57,53,.45)' : 'rgba(38,198,218,.5)'};border:${raiz ? '5px solid #ff5a64' : '2px solid rgba(255,255,255,.3)'}"><b>${nm(c)}</b><span style="color:#ffd640">${grado(c)}</span></div>`; }).join('');
+    // Con muchos acordes (All of Me: 11) las fichas no caben en 1600 px: se escala la fila entera (12-14).
+    { const fa = document.getElementById('finAc'), n = vistos.length, anchoMax = 1480, ancho = n * 122 + (n - 1) * 26;
+      if (ancho > anchoMax) fa.style.zoom = (anchoMax / ancho).toFixed(3); }
+    const nCambios = S.eventos.length;
+    F.dataset.n = JSON.stringify([S.estructura.nVueltas || S.estructura.partes.length, S.compases, nCambios]); }
+  const ap = tramo(t, 0, .9); document.body.style.setProperty('--apaga', (1 - .88 * ap).toFixed(3)); document.body.style.setProperty('--blur', (6 * ap).toFixed(1) + 'px');
+  const h = F.querySelector('h1'), k = tramo(t, .4, 1.3); h.style.opacity = k; h.style.transform = `scale(${(1.25 - .25 * k).toFixed(3)})`;
+  F.querySelector('.t2').style.opacity = tramo(t, .9, 1.6);
+  [...document.querySelectorAll('#finAc .tk')].forEach((d, i) => { const z = tramo(t, 1.4 + i * .28, 1.9 + i * .28); d.style.opacity = z; d.style.transform = `translateY(${(30 * (1 - z)).toFixed(1)}px) scale(${(.7 + .3 * z).toFixed(3)})`; });
+  const [v, c, n] = JSON.parse(F.dataset.n), cu = tramo(t, 3.2, 4.6), num = document.getElementById('finNum');
+  num.style.opacity = tramo(t, 3.1, 3.5);
+  num.innerHTML = `<div><b>${Math.round(v * cu)}</b>${S.estructura.nVueltas ? 'vueltas' : 'frases'}</div><div><b>${Math.round(c * cu)}</b>compases</div><div><b>${Math.round(n * cu)}</b>cambios de acorde</div>`;
+  document.getElementById('finTip').style.opacity = tramo(t, 4.8, 5.5);
+}
+</script></body></html>
